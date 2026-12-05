@@ -8,6 +8,7 @@ import { Session } from "./screens/session";
 import { ConfigScreen } from "./screens/config";
 import { ReleasesScreen } from "./screens/releases";
 import { OnboardingScreen } from "./screens/onboarding";
+import { AgentsScreen } from "./screens/agents";
 import { ProviderScreen } from "./screens/provider-screen";
 import { UsageScreen } from "./screens/usage";
 import { hasSavedConfig } from "./lib/config-store";
@@ -37,6 +38,7 @@ const router = createMemoryRouter(
         { path: "releases", element: <ReleasesScreen /> },
         { path: "usage", element: <UsageScreen /> },
         { path: "onboarding", element: <OnboardingScreen /> },
+        { path: "agents", element: <AgentsScreen /> },
         { path: "sessions/new", element: <NewSession /> },
         { path: "sessions/:id", element: <Session /> },
       ],

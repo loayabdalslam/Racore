@@ -1,6 +1,6 @@
 {
   "name": "@loai/racore-cli",
-  "version": "2.4.5",
+  "version": "2.5.0",
   "description": "R'a Core standalone terminal AI coding assistant",
   "module": "src/index.tsx",
   "type": "module",
@@ -35,7 +35,7 @@
   "scripts": {
     "dev": "node ../../scripts/run-bun.mjs run --watch src/index.tsx",
     "prebuild": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\"",
-    "build": "node ../../scripts/run-bun.mjs build src/index.tsx src/headless.ts --outdir dist --target bun",
+    "build": "node ../../scripts/run-bun.mjs build src/index.tsx src/headless.ts src/agents-cli.ts --outdir dist --target bun",
     "test": "node ../../scripts/run-bun.mjs test ./src/lib",
     "evals": "node evals/run-evals.mjs",
     "bump:patch": "node scripts/bump-version.mjs patch",

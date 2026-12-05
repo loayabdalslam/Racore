@@ -8,6 +8,8 @@ import {
   ThemeDialogContent,
   McpDialogContent,
   SkillsDialogContent,
+  TraceDialogContent,
+  ThreadsDialogContent,
 } from "../dialogs";
 import type { Command } from "./types";
 
@@ -59,13 +61,43 @@ export const COMMANDS: Command[] = [
     },
   },
   {
-    name: "agents",
-    description: "Switch Plan and Build modes",
-    value: "/agents",
+    name: "mode",
+    description: "Switch Normal, Plan, and Ultra modes",
+    value: "/mode",
     action: (ctx) => {
       ctx.dialog.open({
         title: "Select Mode",
         children: <AgentsDialogContent currentMode={ctx.mode} onSelectMode={ctx.setMode} />,
+      });
+    },
+  },
+  {
+    name: "agents",
+    description: "Detect local agent CLIs and IDEs (ACP) and run their models",
+    value: "/agents",
+    action: (ctx) => {
+      ctx.navigate("/agents");
+    },
+  },
+  {
+    name: "trace",
+    description: "Show the last turn trace: steps, retries, tool calls, stop reason",
+    value: "/trace",
+    action: (ctx) => {
+      ctx.dialog.open({
+        title: "Last Turn Trace",
+        children: <TraceDialogContent />,
+      });
+    },
+  },
+  {
+    name: "threads",
+    description: "Watch parallel branch attempts and apply the best result",
+    value: "/threads",
+    action: (ctx) => {
+      ctx.dialog.open({
+        title: "Parallel Threads",
+        children: <ThreadsDialogContent />,
       });
     },
   },

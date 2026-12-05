@@ -133,6 +133,7 @@ export function ConfigScreen() {
         children: <FontSizeDialogContent />,
       });
     },
+    () => navigate("/agents"),
     () => navigate("/"),
     () => navigate("/onboarding"),
     () => navigate("/releases"),
@@ -190,6 +191,12 @@ export function ConfigScreen() {
       actionLabel: "Dropdown",
       onSelect: actions[4],
     },
+    {
+      label: "Agents & IDEs (ACP)",
+      value: "Detect installed agent CLIs and AI IDEs, then run their models instead of switching apps.",
+      actionLabel: "Browse",
+      onSelect: actions[5],
+    },
   ];
 
   const scrollToElementId =
@@ -207,23 +214,23 @@ export function ConfigScreen() {
       footer={
         <box flexDirection="row" gap={2}>
           <text
-            fg={selectedIndex === 5 ? "black" : colors.info}
-            backgroundColor={selectedIndex === 5 ? colors.selection : undefined}
-            onMouseDown={actions[5]}
-          >
-            [Back]
-          </text>
-          <text
             fg={selectedIndex === 6 ? "black" : colors.info}
             backgroundColor={selectedIndex === 6 ? colors.selection : undefined}
             onMouseDown={actions[6]}
           >
-            [Onboarding]
+            [Back]
           </text>
           <text
             fg={selectedIndex === 7 ? "black" : colors.info}
             backgroundColor={selectedIndex === 7 ? colors.selection : undefined}
             onMouseDown={actions[7]}
+          >
+            [Onboarding]
+          </text>
+          <text
+            fg={selectedIndex === 8 ? "black" : colors.info}
+            backgroundColor={selectedIndex === 8 ? colors.selection : undefined}
+            onMouseDown={actions[8]}
           >
             [Releases]
           </text>

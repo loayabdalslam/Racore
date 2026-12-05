@@ -182,6 +182,12 @@ export const toolInputSchemas = {
     triggers: z.string().optional().describe("Comma-separated keywords that should activate the skill"),
     content: z.string().describe("Markdown instructions: the reusable procedure, commands, and pitfalls"),
   }).describe("Save a new reusable skill after solving a novel, repeatable problem"),
+  raceBranches: z.object({
+    task: z.string().describe("The complete task to attempt independently in parallel"),
+    models: z.array(z.string()).max(3).optional().describe("Model ids to try, one branch each"),
+    branches: z.number().min(2).max(4).optional().describe("Number of parallel attempts"),
+    applyWinner: z.boolean().optional().describe("Apply the winning branch to the working tree"),
+  }).describe("Try the same task in several isolated git worktrees, score the results, and keep the best"),
 } as const;
 
 export type MessageMetadata = {
@@ -193,6 +199,15 @@ export type MessageMetadata = {
   outputTokens?: number;
   totalTokens?: number;
   toolCalls?: number;
+  /** Why the provider stopped: "stop", "tool-calls", "length", ... */
+  finishReason?: string;
+  /** True when the step budget or output limit cut the turn short. */
+  truncated?: boolean;
+  /** Trace id for this turn, so a stop can be explained after the fact. */
+  traceId?: string;
+  continuationRound?: number;
+  /** External ACP agent target used for this turn ("cli:claude"). */
+  agentTarget?: string;
 };
 
 export type TextPart = {
@@ -243,4 +258,15 @@ export type AppConfig = {
   activeProvider: ProviderIdType;
   modelByProvider: Record<ProviderIdType, string>;
   mode: ModeType;
+  /** External ACP agent target (e.g. "cli:claude"); null/absent keeps the built-in model. */
+  agentTarget?: string | null;
+  /** Model selected for the external agent, when it exposes a model list. */
+  agentModel?: string | null;
+  /** Tuning knobs for long-running tasks. */
+  tuning?: {
+    maxSteps?: number;
+    maxContinuationRounds?: number;
+    maxStalledRounds?: number;
+    branchCount?: number;
+  };
 };

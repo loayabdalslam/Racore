@@ -16,6 +16,21 @@ R'a Core stores runtime data in `~/.racore/`:
 - `config.json`
 - `preferences.json`
 - `sessions/*.json`
+- `agents.json` — cached scan of local agent CLIs and AI IDEs (enable flags, chosen models, ACP launch commands)
+- `traces/*.jsonl` — one JSONL turn trace per agent turn
+- `races/*.json` — branch-race results and per-branch scores
+
+## In-app onboarding steps
+
+1. **Theme** — pick a color theme
+2. **Agents** — review the agent CLIs and AI IDEs detected on this machine and
+   choose whether chat runs through one of them over ACP (optional; the built-in
+   model stays the default)
+3. **Login** — connect OpenRouter
+4. **Finish** — save `~/.racore/config.json`
+
+Rescan from settings → **Agents & IDEs (ACP)**, or run `racore agents status --json`
+to inspect the same data from a script.
 
 ## Prepare for npm publish
 

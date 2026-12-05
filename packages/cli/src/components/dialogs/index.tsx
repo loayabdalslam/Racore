@@ -7,3 +7,5 @@ export { ApiKeyDialogContent } from "./api-key-dialog";
 export { FontSizeDialogContent } from "./font-size-dialog";
 export { McpDialogContent } from "./mcp-dialog";
 export { SkillsDialogContent } from "./skills-dialog";
+export { TraceDialogContent } from "./trace-dialog";
+export { ThreadsDialogContent } from "./threads-dialog";

@@ -17,6 +17,11 @@ type PromptConfigContextValue = {
   model: string;
   getModelForProvider: (provider: ProviderIdType) => string;
   setModel: (model: string) => void;
+  /** External ACP agent selected for chat ("cli:claude"), or null for the built-in model. */
+  agentTarget: string | null;
+  setAgentTarget: (targetId: string | null) => void;
+  agentModel: string | null;
+  setAgentModel: (model: string | null) => void;
 };
 
 const PromptConfigContext = createContext<PromptConfigContextValue | null>(null);
@@ -40,20 +45,26 @@ export function PromptConfigProvider({ children }: PromptConfigProviderProps) {
   const [modelByProvider, setModelByProvider] = useState<Record<ProviderIdType, string>>(
     initialConfig.modelByProvider,
   );
+  const [agentTarget, setAgentTargetState] = useState<string | null>(initialConfig.agentTarget ?? null);
+  const [agentModel, setAgentModelState] = useState<string | null>(initialConfig.agentModel ?? null);
 
   const persist = useCallback(
     (next: {
       mode?: ModeType;
       provider?: ProviderIdType;
       modelByProvider?: Record<ProviderIdType, string>;
+      agentTarget?: string | null;
+      agentModel?: string | null;
     }) => {
       saveConfig({
         mode: next.mode ?? mode,
         activeProvider: next.provider ?? provider,
         modelByProvider: next.modelByProvider ?? modelByProvider,
+        agentTarget: next.agentTarget !== undefined ? next.agentTarget : agentTarget,
+        agentModel: next.agentModel !== undefined ? next.agentModel : agentModel,
       });
     },
-    [mode, provider, modelByProvider],
+    [agentModel, agentTarget, mode, modelByProvider, provider],
   );
 
   const toggleMode = useCallback(() => {
@@ -94,6 +105,16 @@ export function PromptConfigProvider({ children }: PromptConfigProviderProps) {
     return modelByProvider[targetProvider] ?? getDefaultModel(targetProvider).id;
   }, [modelByProvider]);
 
+  const setAgentTarget = useCallback((targetId: string | null) => {
+    setAgentTargetState(targetId);
+    persist({ agentTarget: targetId });
+  }, [persist]);
+
+  const setAgentModel = useCallback((model: string | null) => {
+    setAgentModelState(model);
+    persist({ agentModel: model });
+  }, [persist]);
+
   return (
     <PromptConfigContext.Provider
       value={{
@@ -105,6 +126,10 @@ export function PromptConfigProvider({ children }: PromptConfigProviderProps) {
         model: modelByProvider[provider] ?? getDefaultModel(provider).id,
         getModelForProvider,
         setModel,
+        agentTarget,
+        setAgentTarget,
+        agentModel,
+        setAgentModel,
       }}
     >
       {children}

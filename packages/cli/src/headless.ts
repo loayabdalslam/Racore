@@ -13,10 +13,11 @@ import {
   type ModeType,
   type ProviderIdType,
 } from "./lib/app-schema";
-import { continueAgentLoop } from "./lib/agent-loop";
+import { continueAgentLoop, DEFAULT_MAX_AUTO_CONTINUE_ROUNDS } from "./lib/agent-loop";
 import { submitChat } from "./lib/chat-service";
 import { loadConfig } from "./lib/config-store";
 import { createSession, getSession, listSessions, saveSession } from "./lib/session-store";
+import { startTrace } from "./lib/trace";
 
 function getMode(raw: string | undefined): ModeType {
   const normalized = raw?.toUpperCase();
@@ -105,7 +106,19 @@ async function main() {
   const mode = getMode(process.env["RACORE_MODE"] ?? config.mode);
   const provider = getProvider(process.env["RACORE_PROVIDER"], config.activeProvider);
   const model = process.env["RACORE_MODEL"] ?? config.modelByProvider[provider];
-  const maxContinuationRounds = getMaxRounds(process.env["RACORE_MAX_ROUNDS"]);
+  const agentTarget = process.env["RACORE_AGENT"] ?? config.agentTarget ?? null;
+  const agentModel = process.env["RACORE_AGENT_MODEL"] ?? config.agentModel ?? null;
+  const maxContinuationRounds =
+    getMaxRounds(process.env["RACORE_MAX_ROUNDS"]) ??
+    config.tuning?.maxContinuationRounds ??
+    DEFAULT_MAX_AUTO_CONTINUE_ROUNDS;
+  const maxSteps = config.tuning?.maxSteps;
+  const trace = startTrace({
+    kind: "headless",
+    label: prompt.slice(0, 120),
+    sessionId: process.env["RACORE_SESSION_ID"],
+    meta: { mode, provider, model, agentTarget },
+  });
   const sessionTitle = process.env["RACORE_SESSION_TITLE"] ?? prompt.slice(0, 60);
   const sessionId = process.env["RACORE_SESSION_ID"];
 
@@ -137,11 +150,24 @@ async function main() {
       printedLengths.set(message.id, text.length);
     }
   };
-    const assistantMessage = await submitChat({
+    const runTurn = (turnParams: {
+      messages: ChatMessage[];
+      onUpdate?: (message: ChatMessage) => void;
+    }) =>
+      submitChat({
+        messages: turnParams.messages,
+        mode,
+        model,
+        provider,
+        agentTarget,
+        agentModel,
+        maxSteps,
+        trace,
+        onUpdate: turnParams.onUpdate,
+      });
+
+    const assistantMessage = await runTurn({
       messages,
-      mode,
-      model,
-      provider,
       onUpdate: json || quiet || noStream
         ? undefined
         : printUpdate,
@@ -156,8 +182,10 @@ async function main() {
       mode,
       model,
       provider,
-      submitChat,
+      trace,
+      submitChat: runTurn,
       maxContinuationRounds,
+      getUnfinishedTodos: agentTarget ? () => [] : undefined,
       onContinuationStart: () => {
         if (!json && !quiet && !noStream) process.stdout.write("\n");
       },
@@ -192,6 +220,9 @@ async function main() {
       durationMs: Date.now() - startTime,
       continuationRounds: loopResult.continuationRounds,
       stopReason: loopResult.stopReason,
+      notice: loopResult.notice,
+      tracePath: loopResult.tracePath ?? trace.path,
+      agentTarget,
       toolCalls: countToolCallsInMessages(runMessages),
       inputTokens: usage.inputTokens,
       outputTokens: usage.outputTokens,

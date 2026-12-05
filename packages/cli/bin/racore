@@ -43,6 +43,8 @@ function positionalArgs() {
     "--title",
     "--cwd",
     "--max-rounds",
+    "--agent",
+    "--agent-model",
     "--output",
     "-o",
   ]);
@@ -75,6 +77,7 @@ function printHelp() {
   console.log("  racore --headless -p \"task\"             Run headless agent mode");
   console.log("  racore \"task\"                           Run a positional prompt headlessly");
   console.log("  Get-Content prompt.md | racore --stdin  Read prompt from stdin");
+  console.log("  racore agents status [--json]           Machine-readable CLI/IDE agent status");
   console.log("");
   console.log("Headless options:");
   console.log("  -p, --prompt <text>        Prompt text");
@@ -90,6 +93,8 @@ function printHelp() {
   console.log("      --json                 Emit machine-readable JSON");
   console.log("      --output <path>        Write final text/JSON to a file");
   console.log("      --max-rounds <n>       Max auto-continue rounds");
+  console.log("      --agent <target>       Run turns through a local ACP agent (cli:claude)");
+  console.log("      --agent-model <id>     Model for the ACP agent, when it exposes models");
   console.log("      --no-stream            Print only the final answer in text mode");
   console.log("      --quiet                Suppress stdout except errors/output file");
   console.log("      --yolo                 Auto-approve dangerous actions");
@@ -142,6 +147,8 @@ const provider = readOption("--provider");
 const session = readOption("--session");
 const title = readOption("--title");
 const maxRounds = readOption("--max-rounds");
+const agent = readOption("--agent");
+const agentModel = readOption("--agent-model");
 const output = readOption("--output", "-o");
 
 if (mode) process.env.RACORE_MODE = mode;
@@ -150,6 +157,8 @@ if (provider) process.env.RACORE_PROVIDER = provider;
 if (session) process.env.RACORE_SESSION_ID = session;
 if (title) process.env.RACORE_SESSION_TITLE = title;
 if (maxRounds) process.env.RACORE_MAX_ROUNDS = maxRounds;
+if (agent) process.env.RACORE_AGENT = agent;
+if (agentModel) process.env.RACORE_AGENT_MODEL = agentModel;
 if (output) process.env.RACORE_OUTPUT = output;
 if (hasFlag("--continue") || hasFlag("--resume")) process.env.RACORE_CONTINUE = "1";
 if (hasFlag("--json")) process.env.RACORE_JSON = "1";
@@ -158,6 +167,17 @@ if (hasFlag("--no-stream")) process.env.RACORE_NO_STREAM = "1";
 if (hasFlag("--quiet")) process.env.RACORE_QUIET = "1";
 
 const shouldRunHeadless = explicitHeadless || prompt !== "" || Boolean(promptFile) || hasFlag("--stdin") || hasFlag("--headless");
+
+if (subcommand === "agents") {
+  const agentsAction = positionals[1] ?? "status";
+  if (agentsAction !== "status") {
+    console.error("Usage: racore agents status [--json] [--scan]");
+    process.exit(1);
+  }
+  if (hasFlag("--scan")) process.env.RACORE_AGENTS_SCAN = "1";
+  await import("../dist/agents-cli.js");
+  process.exit(0);
+}
 
 if (shouldRunHeadless) {
   if (prompt !== "") process.env.RACORE_PROMPT = prompt;

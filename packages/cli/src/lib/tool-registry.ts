@@ -37,7 +37,7 @@ const CORE_TOOLS = [
 const PLANNING_TOOLS = ["agentPlan", "repoIndex", "searchSymbols"] as const;
 
 /** Batch and memory tools reserved for ULTRA mode. */
-const HEAVY_TOOLS = ["readProjectMemory", "rememberProjectFact", "writeManyFiles"] as const;
+const HEAVY_TOOLS = ["readProjectMemory", "rememberProjectFact", "writeManyFiles", "raceBranches"] as const;
 
 type LocalToolName = keyof typeof toolInputSchemas;
 

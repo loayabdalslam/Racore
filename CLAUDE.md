@@ -67,10 +67,14 @@ This directory holds all non-UI behavior:
 - **config-store.ts** — Persistent provider/key/settings config.
 - **models.ts** — Model definitions, provider metadata, validation.
 - **mcp.ts** — MCP server integration.
+- **agents/** — Local agent mesh: `discovery.ts` (agent CLIs + AI IDEs + models), `registry.ts` (`~/.racore/agents.json`), `acp-client.ts` (Agent Client Protocol v1 over stdio), `launch.ts` (Windows `.cmd` shims), `turn.ts` (chat turns through an external agent), `status-protocol.ts` (`racore.cli-status/v1`).
+- **trace.ts** — JSONL turn traces under `~/.racore/traces`; surfaced by `/trace`.
+- **retry.ts** — Retry policy for transient provider errors.
+- **branch-runner.ts**, **branch-store.ts** — Parallel branch races in git worktrees (`raceBranches` tool, `/threads`).
 
 ### Auto-continue engine (`src/hooks/use-chat.ts`)
 
-After each assistant turn, `hasPendingTasks()` inspects `getTodoList`/`updateTodoList` tool outputs. If tasks remain, it auto-submits a continuation prompt — up to 12 rounds. Escape key sets `abortRef` to interrupt. A "Final Report" heading in the response signals completion.
+After each assistant turn, `continueAgentLoop()` in `src/lib/agent-loop.ts` inspects the whole turn — unfinished todos, truncation (`metadata.truncated` / finish reason `length`), tool work with no closing text, and continuation signals — and submits continuation rounds until a Final Report appears. The default cap is 24 rounds; three consecutive no-progress rounds stop the loop with `stalled`. Escape sets `abortRef` to interrupt. Every turn writes a JSONL trace under `~/.racore/traces` (view with `/trace`).
 
 ### UI layer
 

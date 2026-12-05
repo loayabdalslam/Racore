@@ -1,9 +1,9 @@
 import { TextAttributes } from "@opentui/core";
 import { useKeyboard, useTerminalDimensions } from "@opentui/react";
-import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useEffect, useState } from "react";import { useNavigate } from "react-router";
 import { AppShell } from "../components/app-shell";
-import { saveConfig } from "../lib/config-store";
+import { loadConfig, saveConfig } from "../lib/config-store";
+import { getAgentCatalog, scanAgentCatalog } from "../lib/agents/registry";
 import { DEFAULT_OPENROUTER_MODEL_ID } from "../lib/models";
 import { connectProvider, isProviderConnected } from "../lib/provider-auth";
 import { getProviderDefinition } from "../lib/providers";
@@ -13,10 +13,11 @@ import { useTheme } from "../providers/theme";
 import { useToast } from "../providers/toast";
 import { THEMES, type Theme } from "../theme";
 
-type OnboardingStep = "theme" | "login" | "finish";
+type OnboardingStep = "theme" | "agents" | "login" | "finish";
 
 const STEPS: Array<{ id: OnboardingStep; label: string }> = [
   { id: "theme", label: "Theme" },
+  { id: "agents", label: "Agents" },
   { id: "login", label: "Login" },
   { id: "finish", label: "Finish" },
 ];
@@ -72,8 +73,9 @@ function OptionRow({
 
 const idMap: Record<number, string> = {
   0: "theme-row",
-  1: "login-row",
-  2: "finish-row",
+  1: "agents-row",
+  2: "login-row",
+  3: "finish-row",
 };
 
 export function OnboardingScreen() {
@@ -88,23 +90,43 @@ export function OnboardingScreen() {
   );
   const [stepIndex, setStepIndex] = useState(0);
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [, setScanVersion] = useState(0);
+
+  // First run: discover local agents in the background so the step is useful
+  // without making the user open the browser first.
+  useEffect(() => {
+    if (getAgentCatalog()) return;
+    const timer = setTimeout(() => {
+      scanAgentCatalog();
+      setScanVersion((version) => version + 1);
+    }, 50);
+    return () => clearTimeout(timer);
+  }, []);
 
   const step = STEPS[stepIndex]!;
   const contentHeight = Math.max(12, Math.min(20, dimensions.height - 13));
   const itemsLength =
-    step.id === "theme" ? THEMES.length : step.id === "login" ? 1 : 0;
+    step.id === "theme" ? THEMES.length : step.id === "agents" || step.id === "login" ? 1 : 0;
   const continueIndex = itemsLength;
+  const agentCatalog = getAgentCatalog();
+  const detectedCliCount = agentCatalog?.clis.filter((cli) => cli.status === "available").length ?? 0;
+  const detectedAcpCount =
+    agentCatalog?.clis.filter(
+      (cli) => cli.status === "available" && cli.acp.supported && cli.acp.command,
+    ).length ?? 0;
+  const detectedIdeCount = agentCatalog?.ides.filter((ide) => ide.installed).length ?? 0;
 
   const finishOnboarding = () => {
-    if (model !== DEFAULT_OPENROUTER_MODEL_ID) {
-      setModel(DEFAULT_OPENROUTER_MODEL_ID);
-    }
+    const current = loadConfig();
     saveConfig({
       activeProvider: provider,
       mode,
       modelByProvider: {
-        [provider]: DEFAULT_OPENROUTER_MODEL_ID,
+        ...current.modelByProvider,
+        [provider]: model || DEFAULT_OPENROUTER_MODEL_ID,
       },
+      agentTarget: current.agentTarget ?? null,
+      agentModel: current.agentModel ?? null,
     });
     toast.show({ variant: "success", message: "Onboarding complete." });
     navigate("/");
@@ -119,6 +141,11 @@ export function OnboardingScreen() {
     if (selectedIndex === continueIndex) {
       setStepIndex((current) => Math.min(STEPS.length - 1, current + 1));
       setSelectedIndex(0);
+      return;
+    }
+
+    if (step.id === "agents") {
+      navigate("/agents");
       return;
     }
 
@@ -219,7 +246,8 @@ export function OnboardingScreen() {
       </box>
       <box width="100%" justifyContent="center">
         <text fg={colors.dimSeparator} wrapMode="word" textAlign="center">
-          First run setup. Pick a theme and connect OpenRouter. Default model:{" "}
+          First run setup. Pick a theme, check the agent CLIs/IDEs detected on this
+          machine, then connect OpenRouter. Default model:{" "}
           {DEFAULT_OPENROUTER_MODEL_ID}.
         </text>
       </box>
@@ -255,6 +283,23 @@ export function OnboardingScreen() {
             }}
           />
         ))}
+      {step.id === "agents" && (
+        <OptionRow
+          id={`${idMap[stepIndex]}`}
+          title="Local agent CLIs & IDEs (ACP)"
+          description={
+            agentCatalog
+              ? `${detectedCliCount} CLIs detected, ${detectedAcpCount} ACP-ready, ${detectedIdeCount} IDEs. Pick the agent chat should run through instead of switching apps.`
+              : "Scanning this machine for agent CLIs and AI IDEs..."
+          }
+          selected={selectedIndex === 0}
+          active={detectedCliCount > 0}
+          onSelect={() => {
+            setSelectedIndex(0);
+            navigate("/agents");
+          }}
+        />
+      )}
       {step.id === "login" && (
         <OptionRow
           id={`${idMap[stepIndex]}`}

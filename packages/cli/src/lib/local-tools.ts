@@ -570,6 +570,45 @@ export async function executeLocalTool(toolName: string, input: unknown, mode: M
       const skill = createSkill(parsed);
       return { success: true as const, name: skill.name, path: relative(process.cwd(), skill.path) };
     }
+    case "raceBranches": {
+      const parsed = toolInputSchemas.raceBranches.parse(input);
+      const { runBranchRace, applyRaceWinner, describeRace } = await import("./branch-runner");
+      const { recordRace } = await import("./branch-store");
+      const { loadConfig } = await import("./config-store");
+
+      const config = loadConfig();
+      const primaryModel = config.modelByProvider[config.activeProvider];
+      const race = await runBranchRace({
+        task: parsed.task,
+        mode,
+        models: parsed.models,
+        branches: parsed.branches,
+        primaryModel,
+        onUpdate: recordRace,
+      });
+      recordRace(race);
+
+      const applied =
+        parsed.applyWinner && race.winnerId ? applyRaceWinner(race) : null;
+
+      return {
+        raceId: race.id,
+        status: race.status,
+        winner: race.winnerId,
+        applied,
+        summary: describeRace(race),
+        branches: race.branches.map((branch) => ({
+          id: branch.spec.id,
+          model: branch.spec.model,
+          status: branch.status,
+          score: branch.score,
+          diff: branch.diff,
+          stopReason: branch.stopReason,
+          tracePath: branch.tracePath,
+          error: branch.error,
+        })),
+      };
+    }
     default:
       throw new Error(`Unknown tool: ${toolName}`);
   }

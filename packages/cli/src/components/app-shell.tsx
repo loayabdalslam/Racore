@@ -29,7 +29,6 @@ export function AppShell({
     if (!scrollRef.current) return;
 
     if (scrollToElementId) {
-      console.log("Scrolling to element:", scrollToElementId);
       scrollRef.current.scrollChildIntoView(scrollToElementId);
       return;
     }

@@ -8,6 +8,7 @@ import {
   type MessageMetadata,
   type ModeType,
   type ProviderIdType,
+  type ToolMessagePart,
 } from "./app-schema";
 import { formatAgentAccelerationContext, getAgentAccelerationContext } from "./agent-accelerator";
 import { beginCheckpoint } from "./checkpoint-store";
@@ -20,6 +21,19 @@ import { getModelCapabilities, getProviderModels } from "./models";
 import { getProviderAuth } from "./provider-auth";
 import { recordUsage } from "./usage-store";
 import { formatSkillsContext } from "./skills";
+import { withRetries, isRetryableProviderError } from "./retry";
+import type { TraceHandle } from "./trace";
+import { getTodos } from "./todo-store";
+import { runAgentTurn } from "./agents/turn";
+
+/** Step budgets per mode: a coding task needs room to read, edit, verify. */
+const DEFAULT_MAX_STEPS: Record<ModeType, number> = {
+  [Mode.PLAN]: 6,
+  [Mode.BUILD]: 16,
+  [Mode.ULTRA]: 32,
+};
+
+const MODEL_ATTEMPTS = 3;
 
 const FAST_OPENROUTER_MODELS = [
   "google/gemini-2.5-flash",
@@ -54,6 +68,7 @@ function buildSystemPrompt(mode: ModeType, useTools: boolean, accelerationContex
   const completionProtocol = [
     "Completion protocol:",
     "NEVER stop while any task is pending or in_progress - keep working through getTodoList until everything is completed.",
+    "If you run out of steps or get cut off mid-edit, that is not completion: the system will continue you automatically. Resume from the last applied change instead of starting over.",
     "When ALL tasks are completed, end with a Final Report section (markdown heading): what was done, files changed, verification results, and anything the user should know.",
     "Do not ask for permission to continue; continue.",
   ].join(" ");
@@ -90,6 +105,7 @@ function buildSystemPrompt(mode: ModeType, useTools: boolean, accelerationContex
       "Use parallel and batch tools when work spans files.",
       "Treat the repo index as your first map, then launch only the missing reads or checks.",
       "Route small subtasks to invokeAI only when they can run independently.",
+      "For risky or ambiguous work, call raceBranches to try 2-3 approaches in isolated worktrees in parallel, compare the scores, and apply the winner.",
       "Keep results coordinated and concise.",
       speedProtocol,
       todoProtocol,
@@ -279,7 +295,9 @@ function toModelMessages(messages: ChatMessage[]): ModelMessage[] {
       continue;
     }
 
-    const toolParts = message.parts.filter((part) => part.type.startsWith("tool-"));
+    const toolParts = message.parts.filter(
+      (part): part is ToolMessagePart => part.type.startsWith("tool-"),
+    );
     if (toolParts.length === 0) {
       if (text) {
         modelMessages.push({ role: "assistant", content: text });
@@ -300,32 +318,31 @@ function toModelMessages(messages: ChatMessage[]): ModelMessage[] {
       ],
     });
 
-    modelMessages.push({
-      role: "tool",
-      content: toolParts.map((part) => {
-        const rawOutput = part.output ?? part.errorText ?? "";
-        const isError = part.state === "output-error";
-        return {
-          type: "tool-result" as const,
-          toolCallId: part.toolCallId,
-          toolName: part.type.slice("tool-".length),
-          output: typeof rawOutput === "string"
-            ? { type: isError ? "error-text" as const : "text" as const, value: rawOutput }
-            : { type: isError ? "error-json" as const : "json" as const, value: rawOutput },
-          isError,
-        };
-      }),
+    const toolResults = toolParts.map((part) => {
+      const rawOutput = part.output ?? part.errorText ?? "";
+      const isError = part.state === "output-error";
+      return {
+        type: "tool-result" as const,
+        toolCallId: part.toolCallId,
+        toolName: part.type.slice("tool-".length),
+        output: typeof rawOutput === "string"
+          ? { type: isError ? "error-text" as const : "text" as const, value: rawOutput }
+          : { type: isError ? "error-json" as const : "json" as const, value: rawOutput },
+        isError,
+      };
     });
+
+    modelMessages.push({ role: "tool", content: toolResults } as ModelMessage);
   }
 
   return modelMessages;
 }
 
 function buildStreamingParts(reasoningText: string, text: string): ChatMessage["parts"] {
-  return [
-    reasoningText ? { type: "reasoning" as const, text: reasoningText } : null,
-    { type: "text" as const, text },
-  ].filter((part): part is ChatMessage["parts"][number] => part !== null);
+  const parts: ChatMessage["parts"] = [];
+  if (reasoningText) parts.push({ type: "reasoning", text: reasoningText });
+  parts.push({ type: "text", text });
+  return parts;
 }
 
 async function streamModelText(params: {
@@ -350,7 +367,7 @@ async function streamModelText(params: {
       system: params.system,
       messages: params.messages,
       tools: params.tools,
-      maxSteps: params.maxSteps,
+      stopWhen: stepCountIs(params.maxSteps),
       maxRetries: 0,
     });
 
@@ -405,28 +422,177 @@ async function streamModelText(params: {
   return { streamedText, reasoningText, steps };
 }
 
+function buildExternalTranscript(messages: ChatMessage[]) {
+  const prior = messages.slice(0, -1).filter((message) => {
+    const text = message.parts.some((part) => part.type === "text" && part.text.trim().length > 0);
+    return text;
+  });
+
+  return prior
+    .slice(-10)
+    .map((message) => {
+      const text = message.parts
+        .filter((part) => part.type === "text")
+        .map((part) => part.text.trim())
+        .join("\n")
+        .slice(0, 2_000);
+      if (!text) return null;
+      return `${message.role === "user" ? "User" : "Assistant"}: ${text}`;
+    })
+    .filter((line): line is string => Boolean(line))
+    .join("\n\n")
+    .slice(-12_000);
+}
+
+/**
+ * Run the turn through an external ACP agent. Streaming chunks are forwarded to
+ * the same `onUpdate` channel the built-in models use, so the TUI is identical.
+ */
+async function submitExternalAgentTurn(params: {
+  messages: ChatMessage[];
+  mode: ModeType;
+  provider: ProviderIdType;
+  agentTarget: string;
+  agentModel?: string | null;
+  onUpdate?: (message: ChatMessage) => void;
+  trace?: TraceHandle | null;
+  signal?: AbortSignal;
+  startTime: number;
+}) {
+  const latestUserText = getLatestUserText(params.messages);
+  const transcript = buildExternalTranscript(params.messages);
+  const prompt = transcript ? `${transcript}\n\nUser: ${latestUserText}` : latestUserText;
+
+  const streamingMessage: ChatMessage = {
+    id: crypto.randomUUID(),
+    role: "assistant",
+    parts: [{ type: "text", text: "" }],
+    metadata: {
+      mode: params.mode,
+      provider: params.provider,
+      model: params.agentModel ?? params.agentTarget,
+      agentTarget: params.agentTarget,
+    },
+  };
+
+  let streamed = "";
+  params.trace?.event("model.request", {
+    kind: "acp",
+    target: params.agentTarget,
+    promptChars: prompt.length,
+  });
+
+  try {
+    const result = await runAgentTurn({
+      targetId: params.agentTarget,
+      prompt,
+      cwd: process.cwd(),
+      model: params.agentModel ?? null,
+      signal: params.signal,
+      onChunk: (chunk) => {
+        streamed += chunk;
+        streamingMessage.parts = [{ type: "text", text: streamed }];
+        streamingMessage.metadata = {
+          ...streamingMessage.metadata,
+          durationMs: Date.now() - params.startTime,
+        };
+        params.onUpdate?.(streamingMessage);
+      },
+    });
+
+    const text = result.text || streamed || "No response.";
+    if (!streamed) {
+      streamingMessage.parts = [{ type: "text", text }];
+      params.onUpdate?.(streamingMessage);
+    }
+
+    params.trace?.event("model.response", {
+      kind: "acp",
+      target: params.agentTarget,
+      stopReason: result.stopReason,
+      chars: text.length,
+    });
+
+    const metadata: MessageMetadata = {
+      mode: params.mode,
+      provider: params.provider,
+      model: params.agentModel ?? params.agentTarget,
+      agentTarget: params.agentTarget,
+      durationMs: Date.now() - params.startTime,
+      finishReason: result.stopReason,
+      truncated: result.stopReason === "max_tokens",
+      traceId: params.trace?.id,
+    };
+
+    recordUsage({
+      model: params.agentModel ?? params.agentTarget,
+      mode: params.mode,
+      inputTokens: 0,
+      outputTokens: Math.ceil(text.length / 4),
+      totalTokens: Math.ceil(text.length / 4),
+      cost: 0,
+      durationMs: metadata.durationMs ?? 0,
+      toolCalls: 0,
+    });
+    reportAgentActivity("idle");
+
+    return {
+      id: streamingMessage.id,
+      role: "assistant" as const,
+      parts: [{ type: "text" as const, text }],
+      metadata,
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    params.trace?.event("model.error", { kind: "acp", target: params.agentTarget, error: message });
+    reportAgentActivity("idle");
+    throw new Error(`Agent ${params.agentTarget} failed: ${message}`);
+  }
+}
+
 export async function submitChat(params: {
   messages: ChatMessage[];
   mode: ModeType;
   model: string;
   provider?: ProviderIdType;
   onUpdate?: (message: ChatMessage) => void;
+  /** External ACP agent target; overrides the built-in model path. */
+  agentTarget?: string | null;
+  agentModel?: string | null;
+  maxSteps?: number;
+  trace?: TraceHandle | null;
+  signal?: AbortSignal;
 }) {
   const provider = params.provider ?? ProviderId.OPENROUTER;
   reportAgentActivity("thinking");
   const startTime = Date.now();
+
+  if (params.agentTarget) {
+    return submitExternalAgentTurn({
+      messages: params.messages,
+      mode: params.mode,
+      provider,
+      agentTarget: params.agentTarget,
+      agentModel: params.agentModel,
+      onUpdate: params.onUpdate,
+      trace: params.trace ?? null,
+      signal: params.signal,
+      startTime,
+    });
+  }
+
   const { messages: compactedMessages, compacted, estimatedTokens } = compactMessages(params.messages);
   reportContextUsage({ estimatedTokens, compacted });
   const coreMessages = toModelMessages(compactedMessages);
   const latestUserText = getLatestUserText(params.messages);
   const useTools = !isCasualPrompt(latestUserText);
+  const configuredMaxSteps = params.maxSteps
+    ?? Number(process.env["RACORE_MAX_STEPS"] ?? Number.NaN);
   const maxSteps = !useTools
     ? 1
-    : params.mode === Mode.PLAN
-      ? 3
-      : params.mode === Mode.ULTRA
-        ? 10
-        : 4;
+    : Number.isFinite(configuredMaxSteps) && configuredMaxSteps > 0
+      ? configuredMaxSteps
+      : DEFAULT_MAX_STEPS[params.mode];
   const accelerationContext = useTools
     ? await getAgentAccelerationContext({ task: latestUserText, mode: params.mode })
       .then(formatAgentAccelerationContext)
@@ -480,22 +646,59 @@ export async function submitChat(params: {
         model: modelId,
       };
 
-      const result = await streamModelText({
-        model,
-        system: buildSystemPrompt(params.mode, useModelTools, accelerationContext, latestUserText),
-        messages: coreMessages,
+      params.trace?.event("model.request", {
+        model: modelId,
+        mode: params.mode,
         maxSteps,
-        tools,
-        supportsStreaming: capabilities.supportsStreaming,
-        supportsReasoning: capabilities.supportsReasoning,
-        startTime,
-        streamingMessage,
-        onUpdate: params.onUpdate,
+        tools: Boolean(tools),
+        toolCount: tools ? Object.keys(tools).length : 0,
       });
+
+      const result = await withRetries(
+        async (attempt) => {
+          if (attempt > 1) {
+            streamedText = "";
+            reasoningText = "";
+            streamingMessage.parts = [{ type: "text", text: "" }];
+          }
+          return streamModelText({
+            model,
+            system: buildSystemPrompt(params.mode, useModelTools, accelerationContext, latestUserText),
+            messages: coreMessages,
+            maxSteps,
+            tools,
+            supportsStreaming: capabilities.supportsStreaming,
+            supportsReasoning: capabilities.supportsReasoning,
+            startTime,
+            streamingMessage,
+            onUpdate: params.onUpdate,
+          });
+        },
+        {
+          attempts: MODEL_ATTEMPTS,
+          isRetryable: (error) =>
+            !shouldRetryWithoutTools(error) && isRetryableProviderError(error),
+          onRetry: (info) => {
+            params.trace?.event("model.retry", {
+              model: modelId,
+              attempt: info.attempt,
+              retryable: info.retryable,
+              delayMs: info.delayMs,
+              error: info.error instanceof Error ? info.error.message : String(info.error),
+            });
+          },
+        },
+      );
 
       streamedText = result.streamedText;
       reasoningText = result.reasoningText;
       steps = result.steps;
+      params.trace?.event("model.response", {
+        model: modelId,
+        chars: streamedText.length,
+        steps: steps.length,
+        finishReason: steps[steps.length - 1]?.finishReason,
+      });
       break;
     } catch (error) {
       if (useModelTools && shouldRetryWithoutTools(error)) {
@@ -535,7 +738,7 @@ export async function submitChat(params: {
             system: buildSystemPrompt(params.mode, useModelTools, accelerationContext, latestUserText),
             messages: coreMessages,
             tools,
-            maxSteps,
+            stopWhen: stepCountIs(maxSteps),
             maxRetries: 0,
           });
 
@@ -584,12 +787,29 @@ export async function submitChat(params: {
   const assistantParts: ChatMessage["parts"] = [];
 
   for (const [stepIndex, step] of steps.entries()) {
-    if (usedSupportsReasoning && typeof step.reasoning === "string" && step.reasoning.length > 0) {
-      assistantParts.push({ type: "reasoning", text: step.reasoning });
+    params.trace?.event("step", {
+      index: stepIndex,
+      finishReason: step.finishReason,
+      toolCalls: step.toolCalls?.length ?? 0,
+      textChars: step.text?.length ?? 0,
+    });
+
+    const stepReasoning = (step as { reasoning?: unknown }).reasoning;
+    if (usedSupportsReasoning && typeof stepReasoning === "string" && stepReasoning.length > 0) {
+      assistantParts.push({ type: "reasoning", text: stepReasoning });
     }
 
     for (const toolCall of step.toolCalls ?? []) {
-      const toolResult = step.toolResults?.find((resultItem) => resultItem.toolCallId === toolCall.toolCallId);
+      const toolResult = step.toolResults?.find((resultItem) => resultItem.toolCallId === toolCall.toolCallId) as
+        | { output?: unknown; isError?: boolean }
+        | undefined;
+      params.trace?.event("tool.call", {
+        name: toolCall.toolName,
+        step: stepIndex,
+        input: JSON.stringify(toolCall.input ?? {}).slice(0, 300),
+        failed: toolResult?.isError === true,
+        resultChars: typeof toolResult?.output === "string" ? toolResult.output.length : undefined,
+      });
       assistantParts.push({
         type: `tool-${toolCall.toolName}`,
         toolCallId: toolCall.toolCallId ?? `tool-${stepIndex}-${toolCall.toolName}`,
@@ -609,12 +829,25 @@ export async function submitChat(params: {
     assistantParts.push({ type: "text", text: streamedText });
   }
 
+  const lastStep = steps[steps.length - 1];
+  const finishReason = typeof lastStep?.finishReason === "string" ? lastStep.finishReason : undefined;
+  const truncated =
+    finishReason === "length" ||
+    (finishReason === "tool-calls" && steps.length >= maxSteps);
+
   const metadata: MessageMetadata = {
     mode: params.mode,
     provider,
     model: usedModelId,
     durationMs: Date.now() - startTime,
+    finishReason,
+    truncated,
+    traceId: params.trace?.id,
   };
+
+  params.trace?.event("todo.snapshot", {
+    todos: getTodos().map((todo) => ({ id: todo.id, status: todo.status, title: todo.title.slice(0, 90) })),
+  });
 
   const assistantMessage: ChatMessage = {
     id: crypto.randomUUID(),
@@ -631,7 +864,7 @@ export async function submitChat(params: {
   let outputTokens = 0;
 
   for (const step of steps) {
-    const u = step.usage as Record<string, number> | undefined;
+    const u = step.usage as unknown as Record<string, number> | undefined;
     totalTokens += u?.totalTokens ?? u?.total_tokens ?? 0;
     inputTokens += u?.promptTokens ?? u?.prompt_tokens ?? 0;
     outputTokens += u?.completionTokens ?? u?.completion_tokens ?? u?.outputTokens ?? u?.output_tokens ?? 0;

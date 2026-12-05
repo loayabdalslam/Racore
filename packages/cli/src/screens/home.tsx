@@ -49,15 +49,16 @@ function InlineChat({
   initialPrompt: { message: string; mode: ModeType; model: string } | null;
   onSubmit: (handler: (text: string) => void) => void;
 }) {
-  const { mode, model, provider } = usePromptConfig();
-  const { messages, status, submit, error } = useChat(session.id, session.messages as Message[]);
+  const { mode, model, provider, agentTarget, agentModel } = usePromptConfig();
+  const { colors } = useTheme();
+  const { messages, status, submit, error, notice, stopReason } = useChat(session.id, session.messages as Message[]);
   const submittedRef = useRef(false);
 
   useEffect(() => {
     onSubmit((text) => {
-      void submit({ userText: text, mode, model, provider });
+      void submit({ userText: text, mode, model, provider, agentTarget, agentModel });
     });
-  }, [mode, model, onSubmit, provider, submit]);
+  }, [agentModel, agentTarget, mode, model, onSubmit, provider, submit]);
 
   useEffect(() => {
     if (!initialPrompt || submittedRef.current) return;
@@ -67,8 +68,10 @@ function InlineChat({
       mode: initialPrompt.mode,
       model: initialPrompt.model,
       provider,
+      agentTarget,
+      agentModel,
     });
-  }, [initialPrompt, provider, submit]);
+  }, [agentModel, agentTarget, initialPrompt, provider, submit]);
 
   return (
     <box flexDirection="column" flexGrow={1} width="100%" gap={1}>
@@ -81,6 +84,16 @@ function InlineChat({
             </box>
           ) : null}
           {error ? <ErrorMessage title="Chat error" message={error.message} details={error.stack} /> : null}
+          {!error && notice ? (
+            <box paddingX={2}>
+              <text fg={colors.thinking} wrapMode="word">
+                {notice}
+              </text>
+              {stopReason ? (
+                <text fg={colors.dimSeparator}>stop: {stopReason} · /trace shows the full run</text>
+              ) : null}
+            </box>
+          ) : null}
         </box>
       </scrollbox>
     </box>
@@ -91,7 +104,7 @@ export function Home() {
   const navigate = useNavigate();
   const { colors } = useTheme();
   const { isTopLayer } = useKeyboardLayer();
-  const { mode, model, provider } = usePromptConfig();
+  const { mode, model, provider, agentTarget } = usePromptConfig();
   const [sessionVersion, setSessionVersion] = useState(0);
   const [activeSession, setActiveSession] = useState<SessionRecord | null>(null);
   const [initialPrompt, setInitialPrompt] = useState<{ message: string; mode: ModeType; model: string } | null>(null);
@@ -253,6 +266,7 @@ export function Home() {
 
         <box flexDirection="column" gap={1}>
           <text color={colors.accent} onClick={() => navigate("/config")}>[/config]</text>
+          <text color={colors.accent} onClick={() => navigate("/agents")}>[/agents]</text>
           <text color={colors.accent} onClick={() => navigate("/releases")}>[/releases]</text>
         </box>
       </box>
@@ -281,9 +295,15 @@ export function Home() {
               <box flexDirection="row" gap={1} marginTop={1}>
                 <text color={colors.modeBuild}>{mode === "BUILD" ? "Normal" : mode === "ULTRA" ? "Ultra" : "Plan"}</text>
                 <text attributes={TextAttributes.DIM}>›</text>
-                <text>{provider}</text>
-                <text attributes={TextAttributes.DIM}>›</text>
-                <text>{model}</text>
+                {agentTarget ? (
+                  <text>{agentTarget.replace(":", " / ")}</text>
+                ) : (
+                  <>
+                    <text>{provider}</text>
+                    <text attributes={TextAttributes.DIM}>›</text>
+                    <text>{model}</text>
+                  </>
+                )}
               </box>
             </box>
           )}
@@ -294,6 +314,7 @@ export function Home() {
           <box flexDirection="row" justifyContent="space-between" width="100%" paddingX={1}>
             <box flexDirection="row" gap={2}>
               <text color={colors.accent} onClick={() => navigate("/config")}>/config</text>
+              <text color={colors.accent} onClick={() => navigate("/agents")}>/agents</text>
               <text color={colors.accent}>/sessions</text>
               <text color={colors.accent} onClick={() => navigate("/releases")}>/releases</text>
             </box>

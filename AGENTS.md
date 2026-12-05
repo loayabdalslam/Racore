@@ -160,6 +160,10 @@ Notable files:
 - **config-store.ts** — Reads/writes persistent CLI config (providers, keys, settings).
 - **models.ts** — Defines available model configurations, providers, metadata, and validation.
 - **mcp.ts** — MCP server integration for external tool providers.
+- **agents/** — Local agent mesh: `discovery.ts` finds agent CLIs and AI IDEs plus their models, `registry.ts` caches them in `~/.racore/agents.json`, `acp-client.ts` speaks the Agent Client Protocol over stdio, `launch.ts` normalizes Windows `.cmd` shims, `turn.ts` runs a chat turn through an external agent, `status-protocol.ts` emits the `racore.cli-status/v1` document.
+- **trace.ts** — Append-only JSONL turn traces in `~/.racore/traces` (model calls, retries, steps, tool calls, stop reason).
+- **retry.ts** — Shared retry policy for transient provider failures.
+- **branch-runner.ts / branch-store.ts** — Parallel "branch race" attempts in isolated git worktrees with scoring and winner apply.
 - **checkpoint-store.ts** — Automatic file snapshots before edits with restore capability.
 - **tests** for corresponding modules.
 
@@ -168,15 +172,16 @@ This directory contains the bulk of the system's behavior that integrates the AP
 ### 6. Auto-Continue Engine (Hooks)
 
 ```
-src/hooks/use-chat.ts
+src/hooks/use-chat.ts  ->  src/lib/agent-loop.ts
 ```
 
 The auto-continue engine is the core mechanism that ensures the system **never stops until all tasks are done**:
 
-- **`hasPendingTasks()`** — Detects if the latest assistant response has unfinished tasks by checking `getTodoList`/`updateTodoList` tool outputs for pending/in_progress items
-- **Auto-continue loop** — After each assistant response, if tasks remain pending, automatically submits a continuation prompt (up to 12 rounds max)
-- **`abortRef`** — Allows user interruption via Escape key
-- **Completion detection** — Recognizes Final Report headings as completion signals
+- **`inspectTurn()`** — Decides whether the turn needs more work: unfinished todos (live store + last todo tool output), a truncated turn (`metadata.truncated` / `finishReason: "length"`), tool calls with no closing text, or an explicit continuation signal. A `## Final Report` heading wins over everything else.
+- **`continueAgentLoop()`** — Submits continuation rounds (default cap 24, `tuning.maxContinuationRounds`), retries transient provider errors per round, and tracks progress by counting tool calls + todo state.
+- **Stall detection** — Three consecutive no-progress rounds end the loop with `stopReason: "stalled"` and a user-visible notice instead of looping silently.
+- **`abortRef`** — Allows user interruption via Escape key.
+- **Trace** — Each turn writes JSONL to `~/.racore/traces`; `/trace` renders the newest one.
 
 ### 7. System Prompt Architecture
 

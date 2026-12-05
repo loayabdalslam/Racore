@@ -17,6 +17,8 @@ export function getDefaultConfig(): AppConfig {
     activeProvider: ProviderId.OPENROUTER,
     modelByProvider,
     mode: Mode.BUILD,
+    agentTarget: null,
+    agentModel: null,
   };
 }
 
@@ -52,6 +54,9 @@ export function loadConfig(): AppConfig {
       activeProvider: isValidProvider ? parsed.activeProvider! : defaults.activeProvider,
       modelByProvider,
       mode: parsed.mode ?? defaults.mode,
+      agentTarget: typeof parsed.agentTarget === "string" ? parsed.agentTarget : null,
+      agentModel: typeof parsed.agentModel === "string" ? parsed.agentModel : null,
+      tuning: parsed.tuning && typeof parsed.tuning === "object" ? parsed.tuning : undefined,
     };
 
     saveConfig(config);

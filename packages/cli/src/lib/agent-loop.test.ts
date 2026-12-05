@@ -1,12 +1,14 @@
 import { describe, expect, it } from "bun:test";
 import {
   CONTINUATION_PROMPT,
+  TRUNCATED_CONTINUATION_PROMPT,
   continueAgentLoop,
   hasPendingTasks,
+  inspectTurn,
 } from "./agent-loop";
 import { Mode, ProviderId, type ChatMessage } from "./app-schema";
 
-function assistant(parts: ChatMessage["parts"], id = crypto.randomUUID()): ChatMessage {
+function assistant(parts: ChatMessage["parts"], id: string = crypto.randomUUID()): ChatMessage {
   return { id, role: "assistant", parts };
 }
 
@@ -93,5 +95,85 @@ describe("agent loop", () => {
 
     expect(result.stopReason).toBe("max-rounds");
     expect(result.continuationRounds).toBe(2);
+  });
+
+  it("resumes a turn that was truncated by the step budget", async () => {
+    const truncated: ChatMessage = {
+      ...assistant([text("I started the refactor but ran out of steps")], "truncated"),
+      metadata: { truncated: true, finishReason: "tool-calls" },
+    };
+    const prompts: string[] = [];
+
+    const result = await continueAgentLoop({
+      messages: [truncated],
+      mode: Mode.BUILD,
+      model: "test-model",
+      provider: ProviderId.OPENROUTER,
+      submitChat: async ({ messages }) => {
+        const last = messages.at(-1);
+        prompts.push((last?.parts[0] as { text: string }).text);
+        return assistant([text("## Final Report\\nFinished.")], "done");
+      },
+    });
+
+    expect(result.stopReason).toBe("completed");
+    expect(result.continuationRounds).toBe(1);
+    expect(prompts).toEqual([TRUNCATED_CONTINUATION_PROMPT]);
+  });
+
+  it("continues when tools ran but the turn ended without a closing message", () => {
+    const message: ChatMessage = {
+      ...assistant([
+        { type: "tool-readFile", toolCallId: "c1", input: {}, output: "x", state: "output-available" },
+      ]),
+    };
+
+    const inspection = inspectTurn([message]);
+    expect(inspection.needsWork).toBe(true);
+    expect(inspection.reason).toBe("mid-work");
+  });
+
+  it("keeps the turn alive after a transient provider error", async () => {
+    let attempts = 0;
+
+    const result = await continueAgentLoop({
+      messages: [assistant([todoTool(["pending"])], "start")],
+      mode: Mode.BUILD,
+      model: "test-model",
+      provider: ProviderId.OPENROUTER,
+      roundAttempts: 2,
+      submitChat: async () => {
+        attempts += 1;
+        if (attempts === 1) {
+          const error = new Error("429 rate limited") as Error & { statusCode?: number };
+          error.statusCode = 429;
+          throw error;
+        }
+        return assistant([todoTool(["completed"]), text("## Final Report\\nDone.")], "done");
+      },
+    });
+
+    expect(result.stopReason).toBe("completed");
+    expect(attempts).toBe(2);
+  });
+
+  it("stops as stalled instead of looping when rounds make no progress", async () => {
+    const stuck = (): ChatMessage => ({
+      ...assistant([text("Still working on it")]),
+      metadata: { truncated: true },
+    });
+
+    const result = await continueAgentLoop({
+      messages: [stuck()],
+      mode: Mode.BUILD,
+      model: "test-model",
+      provider: ProviderId.OPENROUTER,
+      maxStalledRounds: 2,
+      submitChat: async () => stuck(),
+    });
+
+    expect(result.stopReason).toBe("stalled");
+    expect(result.continuationRounds).toBe(2);
+    expect(result.notice).toContain("No progress");
   });
 });
