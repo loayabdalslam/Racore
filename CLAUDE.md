@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Tech stack: Bun runtime, React 19, TypeScript ES modules, `@opentui/react` (0.6) for TUI rendering, `ai` SDK 7 + `@ai-sdk/openai` 4 / `@openrouter/ai-sdk-provider` 3 for model calls, Zod 4, React Router 8 for screen navigation.
 
-Runtime data is stored in `~/.racore/` (auth, config, preferences, sessions).
+Runtime data is split: global state (auth, config, models, preferences, usage, agent catalog, worktrees) in `~/.racore/`, and per-project state (sessions, traces, races, cache, checkpoints, skills, commands, `mcp.json`) in `<project>/.racore/`. `RACORE_HOME` and `RACORE_PROJECT_ROOT` override the two roots.
 
 ## Development Commands
 

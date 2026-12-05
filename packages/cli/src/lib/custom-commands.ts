@@ -1,6 +1,7 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+﻿import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
-import { homedir } from "node:os";
+import { getGlobalPaths } from "./app-paths";
+
 import { getShellArgv } from "./shell";
 
 export type CustomCommand = {
@@ -52,7 +53,7 @@ export function listCustomCommands(): CustomCommand[] {
   }
 
   const project = commandsIn(join(process.cwd(), ".racore", "commands"), "project");
-  const user = commandsIn(join(homedir(), ".racore", "commands"), "user");
+  const user = commandsIn(getGlobalPaths().commands, "user");
 
   const seen = new Set(project.map((command) => command.name));
   const commands = [...project, ...user.filter((command) => !seen.has(command.name))];

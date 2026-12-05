@@ -12,6 +12,10 @@ export type CommandContext = {
   provider: ProviderIdType;
   setProvider: (provider: ProviderIdType) => void;
   setModel: (model: string) => void;
+  /** Active external ACP agent ("cli:opencode"), or null for the built-in model. */
+  agentTarget: string | null;
+  setAgentTarget: (targetId: string | null) => void;
+  setAgentModel: (model: string | null) => void;
 };
 
 export type Command = {

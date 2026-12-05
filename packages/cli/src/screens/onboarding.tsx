@@ -1,6 +1,7 @@
-﻿import { TextAttributes } from "@opentui/core";
+import { TextAttributes } from "@opentui/core";
 import { useKeyboard, useTerminalDimensions } from "@opentui/react";
-import { useEffect, useState } from "react";import { useNavigate } from "react-router";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router";
 import { AppShell } from "../components/app-shell";
 import { loadConfig, saveConfig } from "../lib/config-store";
 import { getAgentCatalog, scanAgentCatalog } from "../lib/agents/registry";
@@ -13,14 +14,39 @@ import { useTheme } from "../providers/theme";
 import { useToast } from "../providers/toast";
 import { THEMES, type Theme } from "../theme";
 
-type OnboardingStep = "theme" | "agents" | "login" | "finish";
+export type OnboardingStep = "theme" | "agents" | "login" | "finish";
 
-const STEPS: Array<{ id: OnboardingStep; label: string }> = [
+export const ONBOARDING_STEPS: Array<{ id: OnboardingStep; label: string }> = [
   { id: "theme", label: "Theme" },
   { id: "agents", label: "Agents" },
   { id: "login", label: "Login" },
   { id: "finish", label: "Finish" },
 ];
+
+/** Number of selectable rows per step (drives keyboard bounds and scrolling). */
+export function onboardingRowCount(step: OnboardingStep, themeCount = THEMES.length) {
+  if (step === "theme") return themeCount;
+  if (step === "agents" || step === "login") return 2;
+  return 1;
+}
+
+/**
+ * What Enter does on a step. Themes apply and advance, so pressing Enter four
+ * times finishes onboarding with sensible defaults.
+ */
+export type OnboardingAction =
+  | "apply-theme-and-continue"
+  | "continue"
+  | "browse-agents"
+  | "login"
+  | "finish";
+
+export function onboardingAction(step: OnboardingStep, index: number): OnboardingAction {
+  if (step === "theme") return "apply-theme-and-continue";
+  if (step === "agents") return index === 1 ? "browse-agents" : "continue";
+  if (step === "login") return index === 1 ? "login" : "continue";
+  return "finish";
+}
 
 function OptionRow({
   title,
@@ -84,7 +110,7 @@ export function OnboardingScreen() {
   const dimensions = useTerminalDimensions();
   const { isTopLayer } = useKeyboardLayer();
   const { colors, currentTheme, setTheme, fontSize } = useTheme();
-  const { provider, setProvider, mode, model, setModel } = usePromptConfig();
+  const { provider, setProvider, mode, model } = usePromptConfig();
   const [loginConnected, setLoginConnected] = useState(() =>
     isProviderConnected(provider),
   );
@@ -103,11 +129,9 @@ export function OnboardingScreen() {
     return () => clearTimeout(timer);
   }, []);
 
-  const step = STEPS[stepIndex]!;
+  const step = ONBOARDING_STEPS[stepIndex]!;
   const contentHeight = Math.max(12, Math.min(20, dimensions.height - 13));
-  const itemsLength =
-    step.id === "theme" ? THEMES.length : step.id === "agents" || step.id === "login" ? 1 : 0;
-  const continueIndex = itemsLength;
+  const itemsLength = onboardingRowCount(step.id);
   const agentCatalog = getAgentCatalog();
   const detectedCliCount = agentCatalog?.clis.filter((cli) => cli.status === "available").length ?? 0;
   const detectedAcpCount =
@@ -115,6 +139,11 @@ export function OnboardingScreen() {
       (cli) => cli.status === "available" && cli.acp.supported && cli.acp.command,
     ).length ?? 0;
   const detectedIdeCount = agentCatalog?.ides.filter((ide) => ide.installed).length ?? 0;
+
+  const goNext = () => {
+    setStepIndex((current) => Math.min(ONBOARDING_STEPS.length - 1, current + 1));
+    setSelectedIndex(0);
+  };
 
   const finishOnboarding = () => {
     const current = loadConfig();
@@ -132,49 +161,54 @@ export function OnboardingScreen() {
     navigate("/");
   };
 
+  const login = async () => {
+    const definition = getProviderDefinition(provider);
+    try {
+      await connectProvider(provider);
+      setProvider(provider);
+      setLoginConnected(true);
+      toast.show({
+        variant: "success",
+        message: `${definition.label} connected.`,
+      });
+      goNext();
+    } catch (error) {
+      toast.show({
+        variant: "error",
+        message:
+          error instanceof Error
+            ? error.message
+            : `${definition.label} login failed.`,
+      });
+    }
+  };
+
   const chooseCurrent = async () => {
-    if (step.id === "finish") {
+    const action = onboardingAction(step.id, selectedIndex);
+
+    if (action === "finish") {
       finishOnboarding();
       return;
     }
 
-    if (selectedIndex === continueIndex) {
-      setStepIndex((current) => Math.min(STEPS.length - 1, current + 1));
-      setSelectedIndex(0);
+    if (action === "apply-theme-and-continue") {
+      const theme = THEMES[selectedIndex];
+      if (theme) setTheme(theme as Theme);
+      goNext();
       return;
     }
 
-    if (step.id === "agents") {
+    if (action === "browse-agents") {
       navigate("/agents");
       return;
     }
 
-    if (step.id === "login") {
-      const definition = getProviderDefinition(provider);
-      try {
-        await connectProvider(provider);
-        setProvider(provider);
-        setLoginConnected(true);
-        toast.show({
-          variant: "success",
-          message: `${definition.label} connected.`,
-        });
-      } catch (error) {
-        toast.show({
-          variant: "error",
-          message:
-            error instanceof Error
-              ? error.message
-              : `${definition.label} login failed.`,
-        });
-      }
+    if (action === "login") {
+      await login();
       return;
     }
 
-    if (step.id === "theme") {
-      setTheme(THEMES[selectedIndex] as Theme);
-      return;
-    }
+    goNext();
   };
 
   useKeyboard((key) => {
@@ -188,7 +222,7 @@ export function OnboardingScreen() {
 
     if (key.name === "down") {
       key.preventDefault();
-      setSelectedIndex((current) => Math.min(continueIndex, current + 1));
+      setSelectedIndex((current) => Math.min(itemsLength - 1, current + 1));
       return;
     }
 
@@ -199,7 +233,7 @@ export function OnboardingScreen() {
       return;
     }
 
-    if (key.name === "right" && stepIndex < STEPS.length - 1) {
+    if (key.name === "right" && stepIndex < ONBOARDING_STEPS.length - 1) {
       key.preventDefault();
       setStepIndex((current) => current + 1);
       setSelectedIndex(0);
@@ -218,12 +252,10 @@ export function OnboardingScreen() {
     }
   });
 
-  const scrollToElementId =
-    selectedIndex > 0
-      ? selectedIndex < itemsLength
-        ? `${idMap[stepIndex]}-${selectedIndex}`
-        : "onboarding-row-bottom"
-      : "onboarding-row-top";
+  const scrollToElementId = `${idMap[stepIndex]}-${Math.min(
+    selectedIndex,
+    Math.max(0, itemsLength - 1),
+  )}`;
 
   return (
     <AppShell
@@ -246,13 +278,13 @@ export function OnboardingScreen() {
       </box>
       <box width="100%" justifyContent="center">
         <text fg={colors.dimSeparator} wrapMode="word" textAlign="center">
-          First run setup. Pick a theme, check the agent CLIs/IDEs detected on this
-          machine, then connect OpenRouter. Default model:{" "}
+          Press Enter to move forward — four Enters finish setup. Pick a theme,
+          review detected agents, connect OpenRouter if you want. Default model:{" "}
           {DEFAULT_OPENROUTER_MODEL_ID}.
         </text>
       </box>
       <box width="100%" flexDirection="row" justifyContent="center" gap={2}>
-        {STEPS.map((item, index) => (
+        {ONBOARDING_STEPS.map((item, index) => (
           <text
             key={item.id}
             fg={index === stepIndex ? "black" : colors.info}
@@ -265,84 +297,103 @@ export function OnboardingScreen() {
       </box>
       <box width="100%" justifyContent="center">
         <text fg={colors.primary} attributes={TextAttributes.BOLD}>
-          Select {step.label}
+          {step.label} · Enter to {step.id === "finish" ? "finish" : "continue"}
         </text>
       </box>
+
       {step.id === "theme" &&
         THEMES.map((theme, index) => (
           <OptionRow
             id={`${idMap[stepIndex]}-${index}`}
             key={theme.name}
             title={theme.name}
-            description="Applies instantly to the CLI."
+            description="Applies instantly and moves to the next step."
             selected={selectedIndex === index}
             active={theme.name === currentTheme.name}
             onSelect={() => {
               setSelectedIndex(index);
-              setTheme(theme);
+              setTheme(theme as Theme);
+              goNext();
             }}
           />
         ))}
+
       {step.id === "agents" && (
-        <OptionRow
-          id={`${idMap[stepIndex]}`}
-          title="Local agent CLIs & IDEs (ACP)"
-          description={
-            agentCatalog
-              ? `${detectedCliCount} CLIs detected, ${detectedAcpCount} ACP-ready, ${detectedIdeCount} IDEs. Pick the agent chat should run through instead of switching apps.`
-              : "Scanning this machine for agent CLIs and AI IDEs..."
-          }
-          selected={selectedIndex === 0}
-          active={detectedCliCount > 0}
-          onSelect={() => {
-            setSelectedIndex(0);
-            navigate("/agents");
-          }}
-        />
+        <>
+          <OptionRow
+            id={`${idMap[stepIndex]}-0`}
+            title="Continue with the built-in model"
+            description={
+              agentCatalog
+                ? `${detectedCliCount} CLIs detected · ${detectedAcpCount} ACP-ready · ${detectedIdeCount} IDEs. You can switch to an agent later in /agents.`
+                : "Scanning this machine for agent CLIs and AI IDEs..."
+            }
+            selected={selectedIndex === 0}
+            active={true}
+            onSelect={() => {
+              setSelectedIndex(0);
+              goNext();
+            }}
+          />
+          <OptionRow
+            id={`${idMap[stepIndex]}-1`}
+            title="Browse detected agents (ACP)"
+            description="Pick a local agent CLI to run chat turns through it, including its models and thinking."
+            selected={selectedIndex === 1}
+            active={false}
+            onSelect={() => {
+              setSelectedIndex(1);
+              navigate("/agents");
+            }}
+          />
+        </>
       )}
+
       {step.id === "login" && (
-        <OptionRow
-          id={`${idMap[stepIndex]}`}
-          title={`${getProviderDefinition(provider).shortLabel} CLI login`}
-          description={
-            loginConnected
-              ? "OpenRouter is connected. Continue to finish onboarding."
-              : "Start OpenRouter browser login and local key exchange."
-          }
-          selected={selectedIndex === 0}
-          active={loginConnected}
-          onSelect={() => {
-            setSelectedIndex(0);
-            void chooseCurrent();
-          }}
-        />
+        <>
+          <OptionRow
+            id={`${idMap[stepIndex]}-0`}
+            title={loginConnected ? "Connected — continue" : "Skip login for now"}
+            description={
+              loginConnected
+                ? "OpenRouter is connected. Enter continues to the last step."
+                : "You can connect OpenRouter anytime from /config. Enter continues."
+            }
+            selected={selectedIndex === 0}
+            active={loginConnected}
+            onSelect={() => {
+              setSelectedIndex(0);
+              goNext();
+            }}
+          />
+          <OptionRow
+            id={`${idMap[stepIndex]}-1`}
+            title={`Login with ${getProviderDefinition(provider).shortLabel}`}
+            description="Opens the browser, exchanges the key, then continues automatically."
+            selected={selectedIndex === 1}
+            active={false}
+            onSelect={() => {
+              setSelectedIndex(1);
+              void login();
+            }}
+          />
+        </>
       )}
+
       {step.id === "finish" && (
         <OptionRow
-          id={`${idMap[stepIndex]}`}
+          id={`${idMap[stepIndex]}-0`}
           title="Finish onboarding"
-          description={`Save ~/.racore/config.json and start with ${DEFAULT_OPENROUTER_MODEL_ID}.`}
-          selected={selectedIndex === 0}
+          description={`Saves your setup and opens the chat with ${DEFAULT_OPENROUTER_MODEL_ID}.`}
+          selected={true}
           active={true}
           onSelect={finishOnboarding}
         />
       )}
-      {step.id !== "finish" && (
-        <OptionRow
-          id={`${idMap[stepIndex]}-${continueIndex}`}
-          title="Continue"
-          description={`Next: ${STEPS[stepIndex + 1]?.label}`}
-          selected={selectedIndex === continueIndex}
-          active={false}
-          onSelect={() => {
-            setStepIndex((current) => Math.min(STEPS.length - 1, current + 1));
-            setSelectedIndex(0);
-          }}
-        />
-      )}
-      <box width="100%" justifyContent="center" id={`onboarding-row-bottom`}>
-        <text attributes={TextAttributes.DIM}>
-          Up/Down to move. Enter to choose. Left/Right changes step.
+
+      <box width="100%" justifyContent="center" id="onboarding-row-bottom">
+        <text attributes={TextAttributes.DIM} wrapMode="word" textAlign="center">
+          Enter continues · ↑/↓ choose · ←/→ change step · four Enters finish
         </text>
       </box>
     </AppShell>

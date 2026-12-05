@@ -1,10 +1,10 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { TextAttributes } from "@opentui/core";
 import { useTheme } from "../providers/theme";
 import { subscribe, type FileActivity } from "../lib/file-activity-store";
 import { RTLText } from "./rtl-text";
 
-const SPINNER_FRAMES = ["â ‹", "â ™", "â ¹", "â ¸", "â ¼", "â ´", "â ¦", "â §", "â ‡", "â "];
+const SPINNER_FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
 export function FileActivityPanel() {
   const { colors } = useTheme();
@@ -70,13 +70,13 @@ export function FileActivityPanel() {
                 >
                   {act.status === "in_progress"
                     ? SPINNER_FRAMES[frame % SPINNER_FRAMES.length]
-                    : act.status === "completed" ? "âœ“" : act.status === "error" ? "âœ—" : "Â·"}
+                    : act.status === "completed" ? "✓" : act.status === "error" ? "✗" : "·"}
                 </RTLText>
                 <RTLText attributes={TextAttributes.DIM} fg={colors.primary}>
-                  {act.action === "write" ? "+" : act.action === "edit" ? "~" : act.action === "patch" ? "Î”" : "âˆ’"}
+                  {act.action === "write" ? "+" : act.action === "edit" ? "~" : act.action === "patch" ? "Δ" : "−"}
                 </RTLText>
                 <RTLText attributes={TextAttributes.DIM} wrapMode="none" overflow="hidden">
-                  {act.filePath.length > 24 ? "â€¦" + act.filePath.slice(-21) : act.filePath}
+                  {act.filePath.length > 24 ? "…" + act.filePath.slice(-21) : act.filePath}
                 </RTLText>
               </box>
 
@@ -103,7 +103,7 @@ export function FileActivityPanel() {
                   ))}
                   {act.diff.length > 10 ? (
                     <RTLText attributes={TextAttributes.DIM} fg={colors.dimSeparator}>
-                      â€¦ {act.diff.length - 10} more lines
+                      … {act.diff.length - 10} more lines
                     </RTLText>
                   ) : null}
                 </box>

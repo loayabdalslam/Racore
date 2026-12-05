@@ -1,4 +1,5 @@
 import { getProviderModels } from "../../lib/models";
+import { getAgentTargets } from "../../lib/agents/registry";
 import { performSelfUpdate } from "../../lib/self-update";
 import { emitSessionAction } from "../../lib/session-actions";
 import {
@@ -103,15 +104,52 @@ export const COMMANDS: Command[] = [
   },
   {
     name: "models",
-    description: "Select the current provider model",
+    description: "Pick a built-in model or a model exposed by a local ACP agent",
     value: "/models",
     action: (ctx) => {
+      const builtin = getProviderModels(ctx.provider).map((model) => ({
+        value: `builtin::${model.id}`,
+        label: model.id,
+        section: `Built-in · ${ctx.provider}`,
+      }));
+
+      const acp = getAgentTargets()
+        .filter((target) => target.acpCommand && target.models.length > 0)
+        .flatMap((target) =>
+          target.models.map((model) => ({
+            value: `acp::${target.id}::${model.id}`,
+            label: `${target.name} · ${model.id}`,
+            section: "ACP agents (detected)",
+          })),
+        );
+
       ctx.dialog.open({
         title: "Select Model",
         children: (
           <ModelsDialogContent
-            models={getProviderModels(ctx.provider).map((model) => model.id)}
-            onSelectModel={ctx.setModel}
+            options={[...acp, ...builtin]}
+            onSelectModel={(value) => {
+              if (value.startsWith("acp::")) {
+                const rest = value.slice("acp::".length);
+                const separator = rest.indexOf("::");
+                const targetId = separator === -1 ? "" : rest.slice(0, separator);
+                const modelId = separator === -1 ? "" : rest.slice(separator + 2);
+                if (!targetId || !modelId) return;
+                ctx.setAgentTarget(targetId);
+                ctx.setAgentModel(modelId);
+                ctx.toast.show({
+                  variant: "success",
+                  message: `Chat now uses ${targetId.replace(":", " / ")} · ${modelId}`,
+                });
+                return;
+              }
+
+              if (value.startsWith("builtin::")) {
+                ctx.setAgentTarget(null);
+                ctx.setAgentModel(null);
+                ctx.setModel(value.slice("builtin::".length));
+              }
+            }}
           />
         ),
       });

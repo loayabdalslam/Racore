@@ -13,7 +13,7 @@ import { usePromptConfig } from "../providers/prompt-config";
 import { useTheme } from "../providers/theme";
 
 export function StatusBar() {
-  const { mode, model, provider } = usePromptConfig();
+  const { mode, model, provider, agentTarget, agentModel } = usePromptConfig();
   const { colors } = useTheme();
   const [contextUsage, setContextUsage] = useState<ContextUsage>(() => getContextUsage());
 
@@ -21,14 +21,17 @@ export function StatusBar() {
   const modeLabel = getModeLabel(mode);
   const modeColor =
     mode === Mode.PLAN ? colors.planMode : mode === Mode.ULTRA ? colors.info : colors.primary;
+  const activeModel = agentTarget
+    ? `${agentTarget.replace(":", "/")} · ${agentModel ?? "default"}`
+    : model;
 
   return (
     <box flexDirection="row" gap={1}>
       <text fg={modeColor}>{modeLabel}</text>
       <text attributes={TextAttributes.DIM} fg={colors.dimSeparator}>{">"}</text>
-      <text>{provider}</text>
+      <text>{agentTarget ? "acp" : provider}</text>
       <text attributes={TextAttributes.DIM} fg={colors.dimSeparator}>{">"}</text>
-      <text>{model}</text>
+      <text>{activeModel}</text>
       <text attributes={TextAttributes.DIM} fg={colors.dimSeparator}>{">"}</text>
       <text attributes={TextAttributes.DIM}>v{CLI_VERSION}</text>
       {contextUsage.estimatedTokens > 0 ? (

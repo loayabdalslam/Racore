@@ -16,6 +16,7 @@ import {
 import { continueAgentLoop, DEFAULT_MAX_AUTO_CONTINUE_ROUNDS } from "./lib/agent-loop";
 import { submitChat } from "./lib/chat-service";
 import { loadConfig } from "./lib/config-store";
+import { ensureGlobalDirectories, ensureProjectDirectories } from "./lib/app-paths";
 import { createSession, getSession, listSessions, saveSession } from "./lib/session-store";
 import { startTrace } from "./lib/trace";
 
@@ -88,6 +89,9 @@ function writeOutputFile(path: string, content: string) {
 }
 
 async function main() {
+  ensureGlobalDirectories();
+  ensureProjectDirectories();
+
   const prompt = process.env["RACORE_PROMPT"];
   if (!prompt) {
     console.error("Headless mode requires a prompt. Usage: racore -p \"your task\"");

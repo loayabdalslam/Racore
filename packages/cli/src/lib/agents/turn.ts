@@ -14,6 +14,7 @@ export type ExternalTurnParams = {
   prompt: string;
   cwd: string;
   onChunk?: (text: string) => void;
+  onThought?: (text: string) => void;
   signal?: AbortSignal;
   timeoutMs?: number;
   env?: Record<string, string | undefined>;
@@ -26,6 +27,7 @@ export type ExternalTurnResult = {
   stopReason: string;
   durationMs: number;
   model: string | null;
+  modelSelected?: boolean;
 };
 
 const WINDOWS_EXTENSIONS = [".exe", ".cmd", ".bat", ".ps1"];
@@ -106,7 +108,9 @@ export async function runAgentTurn(params: ExternalTurnParams): Promise<External
     command,
     cwd: params.cwd,
     prompt: params.prompt,
+    model: params.model ?? null,
     onChunk: params.onChunk,
+    onThought: params.onThought,
     signal: params.signal,
     timeoutMs: params.timeoutMs ?? 300_000,
     env: params.env,
@@ -118,6 +122,7 @@ export async function runAgentTurn(params: ExternalTurnParams): Promise<External
     stopReason: result.stopReason,
     durationMs: Date.now() - startedAt,
     model: params.model ?? null,
+    modelSelected: result.modelSelected,
   };
 }
 

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+﻿import { describe, expect, test } from "bun:test";
 
 import {
   ACP_PROTOCOL_VERSION,
@@ -196,7 +196,7 @@ describe("AcpClient sessions and prompts", () => {
     expect(sessionParams.mcpServers).toEqual([]);
 
     fake.respond(idOf(sessionRequest), { sessionId: "sess_1" });
-    await expect(sessionPromise).resolves.toEqual({ sessionId: "sess_1" });
+    await expect(sessionPromise).resolves.toMatchObject({ sessionId: "sess_1" });
     expect(client.sessionId).toBe("sess_1");
 
     const promptPromise = client.prompt("hello");

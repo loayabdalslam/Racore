@@ -1,6 +1,6 @@
 {
   "name": "@loai/racore-cli",
-  "version": "2.5.1",
+  "version": "2.6.0",
   "description": "R'a Core standalone terminal AI coding assistant",
   "module": "src/index.tsx",
   "type": "module",

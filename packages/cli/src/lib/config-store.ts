@@ -1,10 +1,10 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { CONFIG_FILE, ensureAppDirectories } from "./app-paths";
+﻿import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { ensureGlobalDirectories, getGlobalPaths } from "./app-paths";
 import { Mode, ProviderId, type AppConfig } from "./app-schema";
 import { getDefaultModel, getProviderModels } from "./models";
 
 export function hasSavedConfig() {
-  return existsSync(CONFIG_FILE);
+  return existsSync(getGlobalPaths().config);
 }
 
 export function getDefaultConfig(): AppConfig {
@@ -24,13 +24,13 @@ export function getDefaultConfig(): AppConfig {
 
 export function loadConfig(): AppConfig {
   try {
-    if (!existsSync(CONFIG_FILE)) {
+    if (!existsSync(getGlobalPaths().config)) {
       const defaults = getDefaultConfig();
       saveConfig(defaults);
       return defaults;
     }
 
-    const parsed = JSON.parse(readFileSync(CONFIG_FILE, "utf8")) as Partial<AppConfig>;
+    const parsed = JSON.parse(readFileSync(getGlobalPaths().config, "utf8")) as Partial<AppConfig>;
     const defaults = getDefaultConfig();
 
     const modelByProvider = {} as AppConfig["modelByProvider"];
@@ -69,6 +69,6 @@ export function loadConfig(): AppConfig {
 }
 
 export function saveConfig(config: AppConfig) {
-  ensureAppDirectories();
-  writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2), { encoding: "utf8", mode: 0o600 });
+  ensureGlobalDirectories();
+  writeFileSync(getGlobalPaths().config, JSON.stringify(config, null, 2), { encoding: "utf8", mode: 0o600 });
 }

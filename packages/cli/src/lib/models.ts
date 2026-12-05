@@ -1,5 +1,5 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { ensureAppDirectories, MODELS_FILE } from "./app-paths";
+﻿import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { ensureGlobalDirectories, getGlobalPaths } from "./app-paths";
 import { ProviderId, type ProviderIdType, type ProviderModel } from "./app-schema";
 
 type StoredModelsState = Partial<Record<ProviderIdType, ProviderModel[]>>;
@@ -146,19 +146,19 @@ export const BUILTIN_PROVIDER_MODELS: ProviderModel[] = [
 
 function loadStoredModelsState(): StoredModelsState {
   try {
-    if (!existsSync(MODELS_FILE)) {
+    if (!existsSync(getGlobalPaths().models)) {
       return {};
     }
 
-    return JSON.parse(readFileSync(MODELS_FILE, "utf8")) as StoredModelsState;
+    return JSON.parse(readFileSync(getGlobalPaths().models, "utf8")) as StoredModelsState;
   } catch {
     return {};
   }
 }
 
 function saveStoredModelsState(state: StoredModelsState) {
-  ensureAppDirectories();
-  writeFileSync(MODELS_FILE, JSON.stringify(state, null, 2), "utf8");
+  ensureGlobalDirectories();
+  writeFileSync(getGlobalPaths().models, JSON.stringify(state, null, 2), "utf8");
 }
 
 export function mergeProviderModels(

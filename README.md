@@ -12,7 +12,7 @@ Traced, retried, and designed to never stop halfway.
 [![npm version](https://img.shields.io/npm/v/@loai/racore-cli?style=flat-square&color=6C5CE7&label=npm)](https://www.npmjs.com/package/@loai/racore-cli)
 [![npm downloads](https://img.shields.io/npm/dm/@loai/racore-cli?style=flat-square&color=00B4D8)](https://www.npmjs.com/package/@loai/racore-cli)
 [![license](https://img.shields.io/npm/l/@loai/racore-cli?style=flat-square&color=22C55E)](LICENSE)
-[![tests](https://img.shields.io/badge/tests-97%20passing-22C55E?style=flat-square)](packages/cli/src/lib)
+[![tests](https://img.shields.io/badge/tests-114%20passing-22C55E?style=flat-square)](packages/cli/src/lib)
 [![ACP](https://img.shields.io/badge/ACP-v1-00B4D8?style=flat-square)](https://agentclientprotocol.com)
 [![CLI status protocol](https://img.shields.io/badge/cli--status-v1-8B5CF6?style=flat-square)](packages/cli/src/lib/agents/status-protocol.ts)
 [![platforms](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-12141A?style=flat-square)](#requirements)
@@ -64,6 +64,9 @@ racore
 - **Discover every agent CLI** — 17 known CLIs: Claude Code, Codex, Gemini CLI, opencode, Copilot CLI, Qwen Code, Cursor Agent, Aider, Goose, Amp, Crush, Cline, Kilo, Junie, kiro, Continue CLI and more. Version probe, ACP readiness, model list, launch command.
 - **Discover every AI IDE** — VS Code, VSCodium, Cursor, Windsurf, Zed, JetBrains plus their AI extensions (Copilot Chat, Cline, Roo Code, Kilo Code, Continue, Codeium, Augment, Cody, Gemini Code Assist) and the models those extensions expose.
 - **Run turns through them** — pick a target in `/agents`; chat streams from that agent over the [Agent Client Protocol](https://agentclientprotocol.com) with the same TUI, input bar and history.
+- **Models in the picker** — every model a detected agent exposes appears in `/models` (section “ACP agents”), so switching between a built-in model and an agent model is one Enter; the choice is applied to the ACP session.
+- **Live thinking** — `agent_thought_chunk` streams into the same thinking panel as built-in reasoning while the answer streams separately.
+- **Four-Enter onboarding** — first-run setup finishes with four Enter presses on sensible defaults; browsing agents is optional.
 - **CLI Status Protocol** — `racore agents status --json` emits a versioned `racore.cli-status/v1` document for scripts and dashboards.
 
 ### Reliable completion
@@ -73,7 +76,7 @@ racore
 - **Provider retries** — 429/5xx/stream drops/no-output errors retry with exponential backoff.
 
 ### Tracing & trial and error
-- **JSONL turn traces** — `~/.racore/traces`, viewable with `/trace`, included in headless JSON as `tracePath`.
+- **JSONL turn traces** — `<project>/.racore/traces`, viewable with `/trace`, included in headless JSON as `tracePath`.
 - **Branch races** — `raceBranches` (ULTRA) tries the same task in 2–4 isolated git worktrees, scores completion/diff/speed, and keeps the winner. `/threads` shows the attempts live.
 - **Checkpoints** — every edit is snapshotted and restorable.
 
@@ -153,7 +156,7 @@ racore agents status --scan        # force a fresh scan
 ```json
 {
   "protocol": "racore.cli-status/v1",
-  "racore": { "version": "2.5.1" },
+  "racore": { "version": "2.6.0" },
   "agents": [
     {
       "id": "cli:opencode",
@@ -188,7 +191,7 @@ npm install -g @loai/racore-cli
 racore
 ```
 
-First launch opens onboarding: **theme → agents → login → finish**. Connect OpenRouter with OAuth, or set a key:
+First launch opens onboarding: **theme → agents → login → finish**. Four Enter presses finish it with defaults — the agents step only reports what was detected and keeps the built-in model unless you open the browser. Connect OpenRouter with OAuth, or set a key:
 
 ```bash
 export OPENROUTER_API_KEY="sk-or-..."
@@ -217,7 +220,7 @@ Cycle with `Tab`, or pick from `/mode`.
 |---|---|
 | `/new` | New conversation |
 | `/config` | Provider, login, mode, theme, font, agents |
-| `/models` | Pick the model for the current provider |
+| `/models` | Pick a built-in model or any model exposed by a local ACP agent |
 | `/mode` | Switch BUILD / PLAN / ULTRA |
 | `/agents` | Detected agent CLIs and AI IDEs (ACP) |
 | `/trace` | Last turn trace: steps, retries, tool calls, stop reason |
@@ -287,7 +290,7 @@ Three layers keep a task moving:
 2. **Per-turn completion protocol** — the system prompt forbids stopping with pending work and requires a Final Report.
 3. **Post-turn loop** — truncation, unfinished todos and tool-work-without-text trigger continuation rounds (up to 24, configurable), with retries and stall detection.
 
-Every round is recorded in `~/.racore/traces/<turn>.jsonl`:
+Every round is recorded in `<project>/.racore/traces/<turn>.jsonl`:
 
 ```
 model.request → model.retry → step → tool.call → todo.snapshot → round.start/end → turn.end
@@ -365,20 +368,32 @@ flowchart TB
 
 ## Configuration
 
-Everything lives in `~/.racore/`:
+State is split so every project keeps its own history.
+
+**Global — `~/.racore/`** (machine/user scoped):
 
 | File | Purpose |
 |---|---|
 | `config.json` | Provider, model per provider, mode, active agent target, tuning |
 | `auth.json` | Provider API keys |
 | `preferences.json` | Theme and font size |
-| `sessions/*.json` | Chat history per session |
 | `agents.json` | Cached CLI/IDE scan, enabled targets, chosen models, ACP commands |
-| `traces/*.jsonl` | Turn traces |
+| `usage.json` | Token and cost statistics |
+| `skills/*.md` · `commands/*.md` | User-level skills and slash commands |
+| `worktrees/` | Isolated git worktrees used by branch races |
+
+**Per project — `<project>/.racore/`** (created on first run, self-ignoring):
+
+| File | Purpose |
+|---|---|
+| `sessions/*.json` | Chat history for this project |
+| `traces/*.jsonl` | Turn traces for this project |
 | `races/*.json` | Branch race results and scores |
 | `cache/*.index.json` · `cache/*.memory.json` | Repo index · project memory |
-| `skills/*.md` | User-level skills |
-
+| `checkpoints/` | Edit snapshots for safe restore |
+| `skills/*.md` · `commands/*.md` | Project-level skills and slash commands |
+| `mcp.json` | Project-level MCP servers |
+| `.gitignore` | Automatically ignores the whole store in git |
 ### Skills
 
 ```markdown
@@ -462,7 +477,7 @@ npm install
 
 npm run dev      # watch mode
 npm run build    # bundle to dist/
-npm test         # 97 tests
+npm test         # 114 tests
 ```
 
 Single test:
@@ -489,7 +504,7 @@ npm publish --workspace @loai/racore-cli --access public
 
 - `npm audit` reports **0 vulnerabilities** across the workspace; the lockfile is regenerated from a clean install.
 - Runtime dependencies stay on current releases (AI SDK 7, Zod 4, React Router 8, Next 16, OpenTUI 0.6).
-- Every change is gated by `tsc --noEmit` (0 errors), 97 unit tests, the CLI bundle, and the Next web build.
+- Every change is gated by `tsc --noEmit` (0 errors), 114 unit tests, the CLI bundle, and the Next web build.
 - Re-run `npm audit` and `npm ci` after pulling to verify the tree.
 
 ## Benchmark

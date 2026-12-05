@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Trial-and-error across multiple paths ("branch race").
  *
  * The same task is attempted independently by several agents, each in its own
@@ -12,7 +12,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { RACES_DIR, TRACES_DIR, WORKTREES_DIR, ensureAppDirectories } from "./app-paths";
+import { ensureProjectDirectories, getGlobalPaths, getProjectPaths } from "./app-paths";
 import type { ModeType } from "./app-schema";
 
 export type BranchStrategy = "primary" | "alternate-model" | "replicate";
@@ -257,7 +257,7 @@ const DEFAULT_DEPS: RaceDeps = {
   isRepository: isGitRepository,
 
   async prepareWorktree(repoRoot, raceId, spec) {
-    const directory = join(WORKTREES_DIR, raceId);
+    const directory = join(getGlobalPaths().worktrees, raceId);
     mkdirSync(directory, { recursive: true });
     const worktreePath = join(directory, sanitizeId(spec.id));
     rmSync(worktreePath, { recursive: true, force: true });
@@ -328,7 +328,7 @@ const DEFAULT_DEPS: RaceDeps = {
           RACORE_MODEL: input.spec.model,
           RACORE_MODE: input.mode,
           RACORE_OUTPUT: outputFile,
-          RACORE_TRACE_DIR: join(TRACES_DIR, "branches"),
+          RACORE_TRACE_DIR: join(getProjectPaths(input.repoRoot).traces, "branches"),
           RACORE_SESSION_TITLE: `branch ${input.spec.label}`.slice(0, 80),
         },
         stdio: ["ignore", "pipe", "pipe"],
@@ -395,23 +395,23 @@ const DEFAULT_DEPS: RaceDeps = {
 export function persistRace(race: Race) {
   if (process.env["RACORE_DISABLE_RACE_PERSIST"] === "1") return;
   try {
-    ensureAppDirectories();
-    mkdirSync(RACES_DIR, { recursive: true, mode: 0o700 });
-    writeFileSync(join(RACES_DIR, `${sanitizeId(race.id)}.json`), JSON.stringify(race, null, 2), "utf8");
+    ensureProjectDirectories();
+    mkdirSync(getProjectPaths(race.repoRoot).races, { recursive: true, mode: 0o700 });
+    writeFileSync(join(getProjectPaths(race.repoRoot).races, `${sanitizeId(race.id)}.json`), JSON.stringify(race, null, 2), "utf8");
   } catch {
     // Race persistence is best-effort.
   }
 }
 
-export function listRaces(limit = 10): Race[] {
+export function listRaces(limit = 10, cwd: string = process.cwd()): Race[] {
   if (process.env["RACORE_DISABLE_RACE_PERSIST"] === "1") return [];
-  if (!existsSync(RACES_DIR)) return [];
+  if (!existsSync(getProjectPaths(cwd).races)) return [];
   try {
-    return readdirSync(RACES_DIR)
+    return readdirSync(getProjectPaths(cwd).races)
       .filter((file) => file.endsWith(".json"))
       .map((file) => {
         try {
-          return JSON.parse(readFileSync(join(RACES_DIR, file), "utf8")) as Race;
+          return JSON.parse(readFileSync(join(getProjectPaths(cwd).races, file), "utf8")) as Race;
         } catch {
           return null;
         }

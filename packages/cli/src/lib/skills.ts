@@ -1,6 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+﻿import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+
 import { basename, join } from "node:path";
+import { getGlobalPaths } from "./app-paths";
 
 /**
  * Skills: reusable expertise packs stored as markdown files with a small
@@ -78,7 +79,7 @@ export function listSkills(): Skill[] {
   if (cache && Date.now() - cache.at < CACHE_TTL_MS) return cache.skills;
 
   const project = skillsIn(join(process.cwd(), ".racore", "skills"), "project");
-  const user = skillsIn(join(homedir(), ".racore", "skills"), "user");
+  const user = skillsIn(getGlobalPaths().skills, "user");
   const seen = new Set(project.map((skill) => skill.name));
   const skills = [...project, ...user.filter((skill) => !seen.has(skill.name))];
 

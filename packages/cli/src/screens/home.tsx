@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { TextAttributes } from "@opentui/core";
 import { useKeyboard } from "@opentui/react";
@@ -90,7 +90,7 @@ function InlineChat({
                 {notice}
               </text>
               {stopReason ? (
-                <text fg={colors.dimSeparator}>stop: {stopReason} Â· /trace shows the full run</text>
+                <text fg={colors.dimSeparator}>stop: {stopReason} · /trace shows the full run</text>
               ) : null}
             </box>
           ) : null}
@@ -294,13 +294,13 @@ export function Home() {
               <text attributes={TextAttributes.DIM}>Your standalone coding agent</text>
               <box flexDirection="row" gap={1} marginTop={1}>
                 <text fg={colors.modeBuild}>{mode === "BUILD" ? "Normal" : mode === "ULTRA" ? "Ultra" : "Plan"}</text>
-                <text attributes={TextAttributes.DIM}>â€º</text>
+                <text attributes={TextAttributes.DIM}>›</text>
                 {agentTarget ? (
                   <text>{agentTarget.replace(":", " / ")}</text>
                 ) : (
                   <>
                     <text>{provider}</text>
-                    <text attributes={TextAttributes.DIM}>â€º</text>
+                    <text attributes={TextAttributes.DIM}>›</text>
                     <text>{model}</text>
                   </>
                 )}

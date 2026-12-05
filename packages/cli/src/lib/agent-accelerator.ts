@@ -1,8 +1,8 @@
-import { createHash } from "node:crypto";
+﻿import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { basename, extname, join, relative, resolve, sep } from "node:path";
-import { APP_DIR, ensureAppDirectories } from "./app-paths";
+import { ensureProjectDirectories, getProjectPaths } from "./app-paths";
 import { Mode, type ModeType } from "./app-schema";
 
 const INDEX_VERSION = 1;
@@ -229,8 +229,8 @@ function getProjectHash(projectRoot = getProjectRoot()) {
 }
 
 function getCacheDir() {
-  ensureAppDirectories();
-  const cacheDir = join(APP_DIR, "cache");
+  ensureProjectDirectories();
+  const cacheDir = getProjectPaths().cache;
   mkdirSync(cacheDir, { recursive: true, mode: 0o700 });
   return cacheDir;
 }

@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Persistent registry of local agent CLIs and IDEs.
  *
  * Discovery is expensive (PATH probes, extension manifests), so the catalog is
@@ -6,7 +6,7 @@
  * targets are enabled for chat, the model per target, and any launch override.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { AGENTS_FILE, ensureAppDirectories } from "../app-paths";
+import { ensureGlobalDirectories, getGlobalPaths } from "../app-paths";
 import { discoverAgents, type DiscoveryOptions } from "./discovery";
 import { toTargetId, type AgentCatalog, type AgentTarget, type CliAgentInfo, type IdeInfo } from "./types";
 
@@ -37,8 +37,8 @@ const EMPTY_REGISTRY: AgentRegistryFile = {
 
 export function loadAgentRegistry(): AgentRegistryFile {
   try {
-    if (!existsSync(AGENTS_FILE)) return { ...EMPTY_REGISTRY };
-    const parsed = JSON.parse(readFileSync(AGENTS_FILE, "utf8")) as Partial<AgentRegistryFile>;
+    if (!existsSync(getGlobalPaths().agents)) return { ...EMPTY_REGISTRY };
+    const parsed = JSON.parse(readFileSync(getGlobalPaths().agents, "utf8")) as Partial<AgentRegistryFile>;
     return {
       version: AGENT_REGISTRY_VERSION,
       lastScanAt: typeof parsed.lastScanAt === "string" ? parsed.lastScanAt : null,
@@ -51,8 +51,8 @@ export function loadAgentRegistry(): AgentRegistryFile {
 }
 
 export function saveAgentRegistry(registry: AgentRegistryFile) {
-  ensureAppDirectories();
-  writeFileSync(AGENTS_FILE, JSON.stringify(registry, null, 2), { encoding: "utf8", mode: 0o600 });
+  ensureGlobalDirectories();
+  writeFileSync(getGlobalPaths().agents, JSON.stringify(registry, null, 2), { encoding: "utf8", mode: 0o600 });
 }
 
 /** Run discovery, persist the catalog, and return it. Never throws. */

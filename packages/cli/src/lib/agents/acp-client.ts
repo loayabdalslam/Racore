@@ -295,6 +295,21 @@ export type AcpAuthMethod = {
   [key: string]: unknown;
 };
 
+export type AcpSessionConfigOption = {
+  id: string;
+  name?: string;
+  category?: string;
+  type?: string;
+  currentValue?: unknown;
+  options?: Array<{ value?: string; name?: string }>;
+};
+
+export type AcpSessionSetup = {
+  sessionId: string;
+  configOptions: AcpSessionConfigOption[];
+  modes: unknown;
+};
+
 export type AcpInitializeResult = {
   protocolVersion: number;
   agentCapabilities?: AcpAgentCapabilities;
@@ -564,6 +579,8 @@ export class AcpClient {
   private internalProtocolVersion: number | string | null = null;
   private internalAuthMethods: AcpAuthMethod[] = [];
   private internalAgentCapabilities: AcpAgentCapabilities | null = null;
+  private internalConfigOptions: AcpSessionConfigOption[] = [];
+  private internalModes: unknown = null;
 
   constructor(options: AcpClientOptions) {
     this.options = options;
@@ -657,7 +674,7 @@ export class AcpClient {
   async newSession(params?: {
     cwd?: string;
     mcpServers?: unknown[];
-  }): Promise<{ sessionId: string }> {
+  }): Promise<AcpSessionSetup> {
     const cwd = resolve(params?.cwd ?? this.options.cwd ?? process.cwd());
     const raw = await this.request("session/new", {
       cwd,
@@ -668,7 +685,73 @@ export class AcpClient {
       throw new AcpProtocolError("session/new response is missing sessionId");
     }
     this.internalSessionId = result.sessionId;
-    return { sessionId: result.sessionId };
+    this.internalConfigOptions = Array.isArray(result.configOptions)
+      ? (result.configOptions as AcpSessionConfigOption[])
+      : [];
+    this.internalModes = result.modes ?? null;
+    return {
+      sessionId: result.sessionId,
+      configOptions: this.internalConfigOptions,
+      modes: this.internalModes,
+    };
+  }
+
+  get configOptions(): AcpSessionConfigOption[] {
+    return [...this.internalConfigOptions];
+  }
+
+  /**
+   * Pick a model on the agent session. ACP v1 agents expose model choice either
+   * as a `model` config option or as a dedicated `session/set_model` method, so
+   * both are attempted. Returns false when the agent exposes neither.
+   */
+  async selectModel(modelId: string): Promise<boolean> {
+    const sessionId = this.internalSessionId;
+    if (!sessionId) {
+      throw new AcpProtocolError("sessionId is not set; call newSession() before selectModel()");
+    }
+
+    const configOption = this.internalConfigOptions.find(
+      (option) =>
+        option.category === "model" ||
+        option.id.toLowerCase() === "model" ||
+        option.id.toLowerCase().includes("model") ||
+        (option.name ?? "").toLowerCase().includes("model"),
+    );
+
+    if (configOption) {
+      try {
+        await this.request("session/set_config_option", {
+          sessionId,
+          configId: configOption.id,
+          value: modelId,
+        });
+        return true;
+      } catch {
+        // Fall through to the dedicated method below.
+      }
+    }
+
+    try {
+      await this.request("session/set_model", { sessionId, modelId });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Switch the agent's session mode (build/plan/etc.) when it exposes modes. */
+  async setMode(modeId: string): Promise<boolean> {
+    const sessionId = this.internalSessionId;
+    if (!sessionId) {
+      throw new AcpProtocolError("sessionId is not set; call newSession() before setMode()");
+    }
+    try {
+      await this.request("session/set_mode", { sessionId, modeId });
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   async prompt(prompt: AcpContentBlock[] | string): Promise<AcpPromptResult> {
@@ -1083,12 +1166,16 @@ export async function runAcpTurn(options: {
   command: string[];
   cwd: string;
   prompt: string;
+  /** Model to request on the agent session, when it exposes one. */
+  model?: string | null;
   onChunk?: (text: string) => void;
+  /** Streams the agent's thinking (ACP agent_thought_chunk). */
+  onThought?: (text: string) => void;
   onUpdate?: (update: AcpSessionUpdate) => void;
   signal?: AbortSignal;
   timeoutMs?: number;
   env?: Record<string, string | undefined>;
-}): Promise<{ text: string; stopReason: string }> {
+}): Promise<{ text: string; stopReason: string; modelSelected: boolean }> {
   const [command, ...args] = options.command;
   if (!command) {
     throw new Error("runAcpTurn requires a non-empty command array");
@@ -1105,19 +1192,26 @@ export async function runAcpTurn(options: {
     requestTimeoutMs: options.timeoutMs,
     onSessionUpdate: (update) => {
       options.onUpdate?.(update);
-      if (
-        update.sessionUpdate === "agent_message_chunk" &&
-        "content" in update
-      ) {
+      if (update.sessionUpdate === "agent_message_chunk" && "content" in update) {
         const text = getAcpTextContent(update.content);
         if (text !== null && text.length > 0) options.onChunk?.(text);
+      } else if (
+        update.sessionUpdate === "agent_thought_chunk" &&
+        "content" in update
+      ) {
+        const thought = getAcpTextContent(update.content);
+        if (thought !== null && thought.length > 0) options.onThought?.(thought);
       }
     },
   });
 
+  let modelSelected = false;
   const turnPromise = (async (): Promise<AcpPromptResult> => {
     await client.initialize();
     await client.newSession({ cwd: options.cwd });
+    if (options.model) {
+      modelSelected = await client.selectModel(options.model).catch(() => false);
+    }
     return client.prompt(options.prompt);
   })();
   // If abort wins the race, the promise below is still closed out in `finally`.
@@ -1140,7 +1234,7 @@ export async function runAcpTurn(options: {
 
   try {
     const result = await Promise.race([turnPromise, aborted]);
-    return { text: result.text, stopReason: result.stopReason };
+    return { text: result.text, stopReason: result.stopReason, modelSelected };
   } finally {
     if (options.signal && abortListener) {
       options.signal.removeEventListener("abort", abortListener);

@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+﻿import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { dirname } from "node:path";
-import { CONFIG_FILE } from "./app-paths";
+import { getGlobalPaths } from "./app-paths";
+const CONFIG_FILE = getGlobalPaths().config;
 import { Mode, ProviderId } from "./app-schema";
 import { getDefaultConfig, loadConfig, saveConfig } from "./config-store";
 

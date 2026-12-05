@@ -158,6 +158,7 @@ Notable files:
 - **skills.ts** — Skills system: stores/retrieves reusable expertise packs as markdown files. Includes `findRelevantSkills()` for auto-injection and `createSkill()` for the skill creator.
 - **todo-store.ts** — Task list with reactive listeners. Powers the task plan protocol with `getPendingTodos()`, `getInProgressTodos()`, and `getTodoStats()`.
 - **config-store.ts** — Reads/writes persistent CLI config (providers, keys, settings).
+- **app-paths.ts** — Storage layout: global state in `~/.racore` (auth, config, models, preferences, usage, agent catalog, worktrees) and per-project state in `<project>/.racore` (sessions, traces, races, cache, checkpoints, skills, commands, `mcp.json`). `RACORE_HOME` / `RACORE_PROJECT_ROOT` override the roots.
 - **models.ts** — Defines available model configurations, providers, metadata, and validation.
 - **mcp.ts** — MCP server integration for external tool providers.
 - **agents/** — Local agent mesh: `discovery.ts` finds agent CLIs and AI IDEs plus their models, `registry.ts` caches them in `~/.racore/agents.json`, `acp-client.ts` speaks the Agent Client Protocol over stdio, `launch.ts` normalizes Windows `.cmd` shims, `turn.ts` runs a chat turn through an external agent, `status-protocol.ts` emits the `racore.cli-status/v1` document.

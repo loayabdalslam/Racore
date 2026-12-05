@@ -1,6 +1,6 @@
-import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+﻿import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import open from "open";
-import { AUTH_FILE, ensureAppDirectories } from "./app-paths";
+import { ensureGlobalDirectories, getGlobalPaths } from "./app-paths";
 import { ProviderId, type AuthState, type ProviderAuthState, type ProviderIdType } from "./app-schema";
 import { refreshOpenRouterModels } from "./models";
 
@@ -22,11 +22,11 @@ const PROVIDER_ENV_VARS: Record<ProviderIdType, string> = {
 
 function loadAuthState(): AuthState {
   try {
-    if (!existsSync(AUTH_FILE)) {
+    if (!existsSync(getGlobalPaths().auth)) {
       return createEmptyAuthState();
     }
 
-    const parsed = JSON.parse(readFileSync(AUTH_FILE, "utf8")) as Partial<AuthState>;
+    const parsed = JSON.parse(readFileSync(getGlobalPaths().auth, "utf8")) as Partial<AuthState>;
     return {
       ...createEmptyAuthState(),
       ...Object.fromEntries(
@@ -39,8 +39,8 @@ function loadAuthState(): AuthState {
 }
 
 function saveAuthState(state: AuthState) {
-  ensureAppDirectories();
-  writeFileSync(AUTH_FILE, JSON.stringify(state, null, 2), { encoding: "utf8", mode: 0o600 });
+  ensureGlobalDirectories();
+  writeFileSync(getGlobalPaths().auth, JSON.stringify(state, null, 2), { encoding: "utf8", mode: 0o600 });
 }
 
 export function getProviderAuth(provider: ProviderIdType): ProviderAuthState {
@@ -88,7 +88,7 @@ export function clearProviderAuth(provider: ProviderIdType) {
 
 export function clearAllAuth() {
   try {
-    unlinkSync(AUTH_FILE);
+    unlinkSync(getGlobalPaths().auth);
   } catch {
     // Ignore if the file is already missing.
   }

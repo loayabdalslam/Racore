@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+﻿import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { AUTH_FILE } from "./app-paths";
+import { getGlobalPaths } from "./app-paths";
+const AUTH_FILE = getGlobalPaths().auth;
 import { ProviderId } from "./app-schema";
 import {
   clearProviderAuth,

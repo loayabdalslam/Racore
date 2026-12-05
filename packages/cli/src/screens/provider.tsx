@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { TextAttributes } from "@opentui/core";
 import { useKeyboard, useTerminalDimensions } from "@opentui/react";
 import { useNavigate, useParams } from "react-router";
@@ -183,7 +183,7 @@ export function ProviderScreen() {
           title: "Select Model",
           children: (
             <ModelsDialogContent
-              models={models.map((item) => item.id)}
+              options={models.map((item) => ({ value: item.id, label: item.id }))}
               onSelectModel={(modelId) => {
                 setProvider(provider);
                 setModel(modelId);

@@ -1,9 +1,9 @@
-import { readFileSync, writeFileSync } from "node:fs";
+﻿import { readFileSync, writeFileSync } from "node:fs";
 import { createContext, useContext, useState, useCallback } from "react";
 import type { ReactNode } from "react";
 import type { ThemeColors, Theme } from "../../theme";
 import { DEFAULT_THEME, THEMES } from "../../theme";
-import { ensureAppDirectories, THEME_PREFERENCES_PATH } from "../../lib/app-paths";
+import { ensureGlobalDirectories, getGlobalPaths } from "../../lib/app-paths";
 
 type ThemePreferences = {
   themeName: string;
@@ -22,7 +22,7 @@ function getInitialTheme(): Theme {
 
   try {
     const preferences = JSON.parse(
-      readFileSync(THEME_PREFERENCES_PATH, "utf8"),
+      readFileSync(getGlobalPaths().preferences, "utf8"),
     ) as Partial<ThemePreferences>;
     const savedTheme = THEMES.find((theme) => theme.name === preferences.themeName);
     return savedTheme ?? DEFAULT_THEME;
@@ -34,7 +34,7 @@ function getInitialTheme(): Theme {
 function getInitialFontSize(): FontSize {
   try {
     const preferences = JSON.parse(
-      readFileSync(THEME_PREFERENCES_PATH, "utf8"),
+      readFileSync(getGlobalPaths().preferences, "utf8"),
     ) as Partial<ThemePreferences>;
     return FONT_SIZES.find((size) => size === preferences.fontSize) ?? "Medium";
   } catch {
@@ -44,9 +44,9 @@ function getInitialFontSize(): FontSize {
 
 function persistPreferences(theme: Theme, fontSize: FontSize) {
   try {
-    ensureAppDirectories();
+    ensureGlobalDirectories();
     writeFileSync(
-      THEME_PREFERENCES_PATH,
+      getGlobalPaths().preferences,
       JSON.stringify({ themeName: theme.name, fontSize } satisfies ThemePreferences, null, 2),
       "utf8",
     );

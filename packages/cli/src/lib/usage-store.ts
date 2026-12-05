@@ -1,5 +1,5 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { ensureAppDirectories, USAGE_FILE } from "./app-paths";
+﻿import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { ensureGlobalDirectories, getGlobalPaths } from "./app-paths";
 
 type UsageSnapshot = {
   totalTokens: number;
@@ -30,8 +30,8 @@ let listeners: Array<() => void> = [];
 
 function loadEntries(): UsageEntry[] {
   try {
-    if (!existsSync(USAGE_FILE)) return [];
-    const raw = JSON.parse(readFileSync(USAGE_FILE, "utf8")) as Array<UsageEntry & { timestamp: string }>;
+    if (!existsSync(getGlobalPaths().usage)) return [];
+    const raw = JSON.parse(readFileSync(getGlobalPaths().usage, "utf8")) as Array<UsageEntry & { timestamp: string }>;
     return raw.map((e) => ({ ...e, timestamp: new Date(e.timestamp) }));
   } catch {
     return [];
@@ -45,8 +45,8 @@ function getEntries(): UsageEntry[] {
 
 function persist() {
   try {
-    ensureAppDirectories();
-    writeFileSync(USAGE_FILE, JSON.stringify(getEntries(), null, 2), "utf8");
+    ensureGlobalDirectories();
+    writeFileSync(getGlobalPaths().usage, JSON.stringify(getEntries(), null, 2), "utf8");
   } catch {
     // non-fatal
   }

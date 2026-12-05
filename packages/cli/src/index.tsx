@@ -12,6 +12,7 @@ import { AgentsScreen } from "./screens/agents";
 import { ProviderScreen } from "./screens/provider-screen";
 import { UsageScreen } from "./screens/usage";
 import { hasSavedConfig } from "./lib/config-store";
+import { ensureGlobalDirectories, ensureProjectDirectories } from "./lib/app-paths";
 import { listSessions } from "./lib/session-store";
 
 function getInitialEntry(): string {
@@ -52,6 +53,9 @@ const router = createMemoryRouter(
 function App() {
   return <RouterProvider router={router} />
 }
+
+ensureGlobalDirectories();
+ensureProjectDirectories();
 
 const renderer = await createCliRenderer({
   targetFps: 60,

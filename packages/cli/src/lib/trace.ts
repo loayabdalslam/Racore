@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Turn tracing: every agent turn writes a structured, append-only JSONL trace.
  *
  * The trace is the answer to "why did the agent stop here?" - it records the
@@ -16,7 +16,7 @@ import {
   statSync,
 } from "node:fs";
 import { join } from "node:path";
-import { TRACES_DIR } from "./app-paths";
+import { getProjectPaths } from "./app-paths";
 
 export type TraceEventType =
   | "turn.start"
@@ -79,7 +79,7 @@ export type TraceSummary = {
 };
 
 function traceDirectory(override?: string) {
-  return override ?? process.env["RACORE_TRACE_DIR"] ?? TRACES_DIR;
+  return override ?? process.env["RACORE_TRACE_DIR"] ?? getProjectPaths().traces;
 }
 
 function safeId(value: string) {

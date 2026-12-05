@@ -1,21 +1,21 @@
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+﻿import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { SESSIONS_DIR, ensureAppDirectories } from "./app-paths";
+import { ensureProjectDirectories, getProjectPaths } from "./app-paths";
 import type { ChatMessage, SessionRecord } from "./app-schema";
 
 function getSessionPath(id: string) {
-  return join(SESSIONS_DIR, `${id}.json`);
+  return join(getProjectPaths().sessions, `${id}.json`);
 }
 
 export function listSessions(): SessionRecord[] {
-  ensureAppDirectories();
-  const files = existsSync(SESSIONS_DIR) ? readdirSync(SESSIONS_DIR) : [];
+  ensureProjectDirectories();
+  const files = existsSync(getProjectPaths().sessions) ? readdirSync(getProjectPaths().sessions) : [];
 
   return files
     .filter((file) => file.endsWith(".json"))
     .map((file) => {
       try {
-        return JSON.parse(readFileSync(join(SESSIONS_DIR, file), "utf8")) as SessionRecord;
+        return JSON.parse(readFileSync(join(getProjectPaths().sessions, file), "utf8")) as SessionRecord;
       } catch {
         return null;
       }
@@ -33,7 +33,7 @@ export function getSession(id: string) {
 }
 
 export function createSession(title: string) {
-  ensureAppDirectories();
+  ensureProjectDirectories();
   const now = new Date().toISOString();
   const session: SessionRecord = {
     id: crypto.randomUUID(),
@@ -47,7 +47,7 @@ export function createSession(title: string) {
 }
 
 export function saveSession(session: SessionRecord) {
-  ensureAppDirectories();
+  ensureProjectDirectories();
   const nextSession = { ...session, updatedAt: new Date().toISOString() };
   writeFileSync(getSessionPath(session.id), JSON.stringify(nextSession, null, 2), "utf8");
   return nextSession;

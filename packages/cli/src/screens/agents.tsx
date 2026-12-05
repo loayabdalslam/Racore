@@ -174,7 +174,7 @@ export function AgentsScreen() {
             (item) => item.id === row.targetId,
           )
         : undefined;
-      const models = target?.models.map((entry) => entry.id) ?? [];
+      const models = target?.models ?? [];
       if (models.length === 0) {
         toast.show({ variant: "error", message: `${row.title} exposes no model list; it will use its default.` });
         return;
@@ -184,7 +184,10 @@ export function AgentsScreen() {
         title: `Model for ${row.title}`,
         children: (
           <ModelsDialogContent
-            models={models}
+            options={models.map((entry) => ({
+              value: entry.id,
+              label: entry.label ?? entry.id,
+            }))}
             onSelectModel={(modelId) => {
               setTargetModel(row.targetId!, modelId);
               if (agentTarget === row.targetId) setAgentModel(modelId);

@@ -2,6 +2,27 @@
 
 All notable changes to **R'a Core** should be documented in this file.
 
+## 2.6.0 - Four-Enter onboarding, ACP models in the picker, live agent thinking, per-project state
+
+### Onboarding
+- **Enter always moves forward**: theme applies and advances, agents and login advance with defaults, and the fourth Enter finishes setup.
+- The agents step keeps the built-in model by default and offers the ACP browser as an optional second row; login is optional (a "skip" row is the default).
+- Step rows, counts and the four-press flow are unit-tested, including a real render test that presses Enter four times and lands on the home screen.
+
+### ACP models and thinking
+- **Session model selection**: `session/new` config options are captured; the selected model is applied with `session/set_config_option`, falling back to `session/set_model`.
+- **`/models` lists discovered ACP models** next to built-in ones (section "ACP agents"); picking one activates that agent + model for BUILD / PLAN / ULTRA chat.
+- **Live agent thinking**: `agent_thought_chunk` is streamed into the same thinking panel as built-in reasoning, and the trace records thought/model details.
+- Status bar shows `acp · <target> · <model>` when an external agent is active.
+
+### Per-project `.racore`
+- **Global state** stays in `~/.racore` (auth, provider config, models, preferences, usage, agent catalog, worktrees, user skills/commands).
+- **Project state** now lives in `<project>/.racore` (sessions, traces, races, cache, checkpoints, project skills/commands, `mcp.json`) with a self-ignoring `.gitignore`.
+- `RACORE_HOME` and `RACORE_PROJECT_ROOT` override the global and project roots for tests and sandboxes.
+
+### Tests
+- **114 tests across 17 files**, adding: onboarding flow + UI render test, project path/session/trace isolation, ACP model selection and thinking stream, and an end-to-end "fix a real bug" task against a mock OpenAI-compatible model (asserts the file changed, project sessions/traces/checkpoints exist, and the trace is project-local).
+
 ## 2.5.1 - Dependency security overhaul (0 vulnerabilities) and type-clean build
 
 ### Security

@@ -1,10 +1,12 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+﻿import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
-import { APP_DIR } from "./app-paths";
+import { getProjectPaths } from "./app-paths";
 
-export const CHECKPOINTS_DIR = join(APP_DIR, "checkpoints");
+export function getCheckpointsDir() {
+  return getProjectPaths().checkpoints;
+}
 
 const MAX_CHECKPOINTS = 50;
 
@@ -28,20 +30,20 @@ export type CheckpointManifest = {
 let activeCheckpoint: CheckpointManifest | null = null;
 
 function manifestPath(id: string) {
-  return join(CHECKPOINTS_DIR, id, "manifest.json");
+  return join(getCheckpointsDir(), id, "manifest.json");
 }
 
 function persistManifest(manifest: CheckpointManifest) {
-  mkdirSync(join(CHECKPOINTS_DIR, manifest.id), { recursive: true, mode: 0o700 });
+  mkdirSync(join(getCheckpointsDir(), manifest.id), { recursive: true, mode: 0o700 });
   writeFileSync(manifestPath(manifest.id), JSON.stringify(manifest, null, 2), "utf8");
 }
 
 function pruneOldCheckpoints() {
-  if (!existsSync(CHECKPOINTS_DIR)) return;
-  const ids = readdirSync(CHECKPOINTS_DIR).sort();
+  if (!existsSync(getCheckpointsDir())) return;
+  const ids = readdirSync(getCheckpointsDir()).sort();
   while (ids.length > MAX_CHECKPOINTS) {
     const oldest = ids.shift();
-    if (oldest) rmSync(join(CHECKPOINTS_DIR, oldest), { recursive: true, force: true });
+    if (oldest) rmSync(join(getCheckpointsDir(), oldest), { recursive: true, force: true });
   }
 }
 
@@ -80,7 +82,7 @@ export async function snapshotBeforeWrite(relPath: string, previousContent: stri
 
   if (previousContent !== null) {
     const snapshotName = `${createHash("sha1").update(relPath).digest("hex").slice(0, 12)}.snapshot`;
-    const dir = join(CHECKPOINTS_DIR, checkpoint.id);
+    const dir = join(getCheckpointsDir(), checkpoint.id);
     await mkdir(dir, { recursive: true });
     await writeFile(join(dir, snapshotName), previousContent, "utf8");
     entry.snapshot = snapshotName;
@@ -91,9 +93,9 @@ export async function snapshotBeforeWrite(relPath: string, previousContent: stri
 }
 
 export function listCheckpoints(limit = 20): CheckpointManifest[] {
-  if (!existsSync(CHECKPOINTS_DIR)) return [];
+  if (!existsSync(getCheckpointsDir())) return [];
 
-  return readdirSync(CHECKPOINTS_DIR)
+  return readdirSync(getCheckpointsDir())
     .map((id) => {
       try {
         return JSON.parse(readFileSync(manifestPath(id), "utf8")) as CheckpointManifest;
@@ -140,7 +142,7 @@ export async function restoreCheckpoint(id?: string): Promise<RestoreResult> {
         result.errors.push(`${entry.path}: snapshot missing`);
         continue;
       }
-      const content = readFileSync(join(CHECKPOINTS_DIR, manifest.id, entry.snapshot), "utf8");
+      const content = readFileSync(join(getCheckpointsDir(), manifest.id, entry.snapshot), "utf8");
       mkdirSync(dirname(target), { recursive: true });
       writeFileSync(target, content, "utf8");
       result.restored.push(entry.path);

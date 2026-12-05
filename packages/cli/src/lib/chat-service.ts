@@ -476,9 +476,18 @@ async function submitExternalAgentTurn(params: {
   };
 
   let streamed = "";
+  let reasoning = "";
+  const parts = (): ChatMessage["parts"] => {
+    const next: ChatMessage["parts"] = [];
+    if (reasoning) next.push({ type: "reasoning", text: reasoning });
+    next.push({ type: "text", text: streamed });
+    return next;
+  };
+
   params.trace?.event("model.request", {
     kind: "acp",
     target: params.agentTarget,
+    model: params.agentModel ?? null,
     promptChars: prompt.length,
   });
 
@@ -489,9 +498,20 @@ async function submitExternalAgentTurn(params: {
       cwd: process.cwd(),
       model: params.agentModel ?? null,
       signal: params.signal,
+      onThought: (chunk) => {
+        reasoning += chunk;
+        reportAgentActivity("thinking");
+        streamingMessage.parts = parts();
+        streamingMessage.metadata = {
+          ...streamingMessage.metadata,
+          durationMs: Date.now() - params.startTime,
+        };
+        params.onUpdate?.(streamingMessage);
+      },
       onChunk: (chunk) => {
         streamed += chunk;
-        streamingMessage.parts = [{ type: "text", text: streamed }];
+        reportAgentActivity("responding");
+        streamingMessage.parts = parts();
         streamingMessage.metadata = {
           ...streamingMessage.metadata,
           durationMs: Date.now() - params.startTime,
@@ -502,15 +522,19 @@ async function submitExternalAgentTurn(params: {
 
     const text = result.text || streamed || "No response.";
     if (!streamed) {
-      streamingMessage.parts = [{ type: "text", text }];
+      streamed = text;
+      streamingMessage.parts = parts();
       params.onUpdate?.(streamingMessage);
     }
 
     params.trace?.event("model.response", {
       kind: "acp",
       target: params.agentTarget,
+      model: params.agentModel ?? null,
+      modelSelected: result.modelSelected === true,
       stopReason: result.stopReason,
       chars: text.length,
+      thoughtChars: reasoning.length,
     });
 
     const metadata: MessageMetadata = {
@@ -539,7 +563,7 @@ async function submitExternalAgentTurn(params: {
     return {
       id: streamingMessage.id,
       role: "assistant" as const,
-      parts: [{ type: "text" as const, text }],
+      parts: parts(),
       metadata,
     };
   } catch (error) {

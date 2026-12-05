@@ -1,8 +1,10 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+﻿import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { APP_DIR, ensureAppDirectories } from "./app-paths";
+import { ensureGlobalDirectories, getGlobalPaths } from "./app-paths";
 
-export const PERMISSIONS_FILE = join(APP_DIR, "permissions.json");
+export function getPermissionsFile() {
+  return join(getGlobalPaths().app, "permissions.json");
+}
 
 export type PermissionsConfig = {
   version: number;
@@ -71,8 +73,8 @@ export function loadPermissions(): PermissionsConfig {
   if (cachedConfig) return cachedConfig;
 
   try {
-    if (existsSync(PERMISSIONS_FILE)) {
-      const parsed = JSON.parse(readFileSync(PERMISSIONS_FILE, "utf8")) as Partial<PermissionsConfig>;
+    if (existsSync(getPermissionsFile())) {
+      const parsed = JSON.parse(readFileSync(getPermissionsFile(), "utf8")) as Partial<PermissionsConfig>;
       cachedConfig = {
         ...DEFAULT_PERMISSIONS,
         ...parsed,
@@ -96,8 +98,8 @@ export function loadPermissions(): PermissionsConfig {
 }
 
 export function savePermissions(config: PermissionsConfig) {
-  ensureAppDirectories();
-  writeFileSync(PERMISSIONS_FILE, JSON.stringify(config, null, 2), { encoding: "utf8", mode: 0o600 });
+  ensureGlobalDirectories();
+  writeFileSync(getPermissionsFile(), JSON.stringify(config, null, 2), { encoding: "utf8", mode: 0o600 });
   cachedConfig = config;
 }
 

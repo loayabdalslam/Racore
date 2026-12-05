@@ -1,4 +1,4 @@
-import { readdir } from "node:fs/promises";
+﻿import { readdir } from "node:fs/promises";
 import { isAbsolute, relative, resolve } from "node:path";
 
 import { useRef, useState, useCallback, useEffect, type RefObject } from "react";
@@ -282,7 +282,7 @@ export const TEXTAREA_KEY_BINDINGS: KeyBinding[] = [
 ];
 
 export function InputBar({ onSubmit, disabled = false, active = true }: Props) {
-  const { mode, provider, toggleMode, setMode, setProvider, setModel } = usePromptConfig();
+  const { mode, provider, toggleMode, setMode, setProvider, setModel, agentTarget, setAgentTarget, setAgentModel } = usePromptConfig();
   const textareaRef = useRef<TextareaRenderable>(null);
   const onSubmitRef = useRef<() => void>(() => {});
   const activeMentionRef = useRef<MentionMatch | null>(null);
@@ -401,6 +401,9 @@ export function InputBar({ onSubmit, disabled = false, active = true }: Props) {
         setMode,
         setProvider,
         setModel,
+        agentTarget,
+        setAgentTarget,
+        setAgentModel,
       });
       return;
     }
@@ -419,6 +422,9 @@ export function InputBar({ onSubmit, disabled = false, active = true }: Props) {
     setMode,
     setProvider,
     setModel,
+    agentTarget,
+    setAgentTarget,
+    setAgentModel,
   ])
 
   const handleMentionExecute = useCallback((index: number) => {
@@ -465,6 +471,9 @@ export function InputBar({ onSubmit, disabled = false, active = true }: Props) {
         setMode,
         setProvider,
         setModel,
+        agentTarget,
+        setAgentTarget,
+        setAgentModel,
       });
     } else {
       textarea.insertText(command.value + " ");
