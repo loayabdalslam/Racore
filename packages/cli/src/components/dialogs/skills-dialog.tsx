@@ -1,3 +1,4 @@
+﻿import { TextAttributes } from "@opentui/core";
 import { useDialog } from "../../providers/dialog";
 import { listSkills, type Skill } from "../../lib/skills";
 import { useTheme } from "../../providers/theme";
@@ -15,7 +16,7 @@ export function SkillsDialogContent() {
         skills.map((skill) => (
           <box key={skill.path} flexDirection="column" gap={0}>
             <box flexDirection="row" gap={1}>
-              <text attributes={{ bold: true }}>{skill.name}</text>
+              <text attributes={TextAttributes.BOLD}>{skill.name}</text>
               <text fg={colors.dimSeparator}>[{skill.scope}]</text>
             </box>
             {skill.description ? (

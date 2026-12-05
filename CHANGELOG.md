@@ -2,6 +2,27 @@
 
 All notable changes to **R'a Core** should be documented in this file.
 
+## 2.5.1 - Dependency security overhaul (0 vulnerabilities) and type-clean build
+
+### Security
+- **`npm audit` is now clean**: 47 advisories (2 critical, 35 high, 4 moderate, 6 low) → **0**.
+- **Critical/high fixes**: `next` 14.2.5 → 16.5.0 (all Next.js advisories), `react-router` 7 → 8.5.3, `zod` 3.25 → 4.6.7, `ws`/`shell-quote`/`postcss`/`nanoid`/`browserslist`/`source-map-js`/`postcss-selector-parser`/`baseline-browser-mapping`/`diff`/`file-type` resolved through the upgrade and a fresh lockfile.
+- **`@opentui/core`/`@opentui/react`** 0.1.x → 0.6.8 removes the vulnerable Jimp/file-type tree while keeping the TUI rendering pixel-identical.
+- **Fresh lockfile** generated from scratch; `npm ci`-friendly.
+
+### Upgrades
+- `ai` 6 → 7.1.1, `@ai-sdk/openai` 3 → 4.0.130, `@openrouter/ai-sdk-provider` 2 → 3.1.0, `react`/`react-dom` 19.2 → 19.3.1, `@ai-sdk/mcp` 2.0.110 added, `dotenv` 18, `date-fns` 4.4, `pretty-ms` 10, `next` 16.5, `@hcaptcha/react-hcaptcha` 2.2, `postcss` 8.5.34.
+- **MCP migrated to AI SDK 7**: `experimental_createMCPClient`/`ai/mcp-stdio` → `createMCPClient` + `StdioMCPTransport` from `@ai-sdk/mcp`.
+- **OpenTUI 0.6 API migration**: `color` → `fg`, text `backgroundColor` → `bg`, object `attributes` → `TextAttributes` bitmasks, `onClick` → `onMouseDown`, `attributes` props typed as numbers.
+- **Theme aliases defined**: `accent`, `selectionText`, `modeBuild`, `focus` now exist on every theme (previously `undefined` at runtime).
+- Removed dead `src/bin.ts` (unused, imported missing workspaces) and the broken `evals` script entry; workspaces trimmed to the packages that exist (`cli`, `web`).
+- Build now externalizes OpenTUI's platform-native packages so `bun build` succeeds on every OS.
+
+### Verified
+- `npm audit` → **0 vulnerabilities**; `tsc --noEmit` → **0 errors** (was 144 after the upgrades, ~200 before).
+- 97 unit tests pass; CLI bundle, headless runner, and `agents status` work; Next web app builds; end-to-end turn (tool call → todo → final report → trace) verified against a mock OpenAI-compatible model.
+- README screenshots regenerated from the real TUI on the new renderer.
+
 ## 2.5.0 - Local agent mesh (ACP), reliable completion, traces, branch races
 
 ### Local agent mesh

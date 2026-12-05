@@ -66,7 +66,7 @@ function FatalErrorPanel({ error, componentStack }: { error: Error; componentSta
 }
 
 export class ErrorBoundary extends Component<Props, State> {
-  state: State = {
+  override state: State = {
     error: null,
     componentStack: "",
   };
@@ -75,14 +75,14 @@ export class ErrorBoundary extends Component<Props, State> {
     return { error: formatUnknownError(error) };
   }
 
-  componentDidCatch(error: unknown, info: ErrorInfo) {
+  override componentDidCatch(error: unknown, info: ErrorInfo) {
     this.setState({
       error: formatUnknownError(error),
       componentStack: info.componentStack ?? "",
     });
   }
 
-  render() {
+  override render() {
     if (this.state.error) {
       return (
         <FatalErrorPanel

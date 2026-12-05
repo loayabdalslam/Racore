@@ -584,7 +584,7 @@ export async function executeLocalTool(toolName: string, input: unknown, mode: M
         models: parsed.models,
         branches: parsed.branches,
         primaryModel,
-        onUpdate: recordRace,
+        deps: { onUpdate: recordRace },
       });
       recordRace(race);
 

@@ -1,4 +1,4 @@
-import { TextAttributes } from "@opentui/core";
+﻿import { TextAttributes } from "@opentui/core";
 import { useKeyboard, useTerminalDimensions } from "@opentui/react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
@@ -215,22 +215,22 @@ export function ConfigScreen() {
         <box flexDirection="row" gap={2}>
           <text
             fg={selectedIndex === 6 ? "black" : colors.info}
-            backgroundColor={selectedIndex === 6 ? colors.selection : undefined}
-            onMouseDown={actions[6]}
+            bg={selectedIndex === 6 ? colors.selection : undefined}
+            onMouseDown={() => { void actions[6]?.(); }}
           >
             [Back]
           </text>
           <text
             fg={selectedIndex === 7 ? "black" : colors.info}
-            backgroundColor={selectedIndex === 7 ? colors.selection : undefined}
-            onMouseDown={actions[7]}
+            bg={selectedIndex === 7 ? colors.selection : undefined}
+            onMouseDown={() => { void actions[7]?.(); }}
           >
             [Onboarding]
           </text>
           <text
             fg={selectedIndex === 8 ? "black" : colors.info}
-            backgroundColor={selectedIndex === 8 ? colors.selection : undefined}
-            onMouseDown={actions[8]}
+            bg={selectedIndex === 8 ? colors.selection : undefined}
+            onMouseDown={() => { void actions[8]?.(); }}
           >
             [Releases]
           </text>
@@ -253,7 +253,7 @@ export function ConfigScreen() {
           value={row.value}
           actionLabel={row.actionLabel}
           selected={selectedIndex === index}
-          onSelect={row.onSelect}
+          onSelect={() => row.onSelect?.()}
           id={`${ROW_ID}-${index}`}
         />
       ))}

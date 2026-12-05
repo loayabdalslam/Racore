@@ -6,13 +6,9 @@ type RTLTextProps = {
   children?: ReactNode;
   fg?: string;
   bg?: string;
-  attributes?: Partial<Record<TextAttributes, boolean>>;
+  attributes?: number;
   wrapMode?: "word" | "char" | "none";
-  color?: string;
   selectable?: boolean;
-  bold?: boolean;
-  dim?: boolean;
-  italic?: boolean;
   overflow?: "hidden" | "visible";
 };
 

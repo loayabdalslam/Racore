@@ -43,8 +43,11 @@ type LocalToolName = keyof typeof toolInputSchemas;
 
 function makeLocalTool(name: LocalToolName, mode: ModeType) {
   return tool({
-    inputSchema: toolInputSchemas[name],
-    execute: async (input) => executeLocalTool(name, input, mode),
+    // The registry key is a union of 30+ schemas; zod 4's inference cannot
+    // resolve that union, so the schema is erased here and validated again by
+    // executeLocalTool before use.
+    inputSchema: toolInputSchemas[name] as never,
+    execute: async (input: unknown) => executeLocalTool(name, input, mode),
   });
 }
 

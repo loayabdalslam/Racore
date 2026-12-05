@@ -1,4 +1,4 @@
-import { generateText } from "ai";
+import { generateText, stepCountIs } from "ai";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { getProviderAuth } from "./provider-auth";
 import { ProviderId, Mode, type ModeType } from "./app-schema";
@@ -93,7 +93,7 @@ async function executeSingleTask(todoId: string, options: ExecutorOptions): Prom
         model,
         system: EXECUTION_PROMPT(todo.title),
         messages: [{ role: "user", content: todo.description ?? todo.title }],
-        maxSteps,
+        stopWhen: stepCountIs(maxSteps),
         maxRetries: 1,
       });
 

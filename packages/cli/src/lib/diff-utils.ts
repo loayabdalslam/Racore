@@ -1,4 +1,4 @@
-export type DiffLine = {
+﻿export type DiffLine = {
   type: "add" | "del" | "ctx";
   text: string;
   lineA?: number;
@@ -12,10 +12,10 @@ function longestCommonSubsequence(a: string[], b: string[]): number[][] {
 
   for (let i = 1; i <= m; i++) {
     for (let j = 1; j <= n; j++) {
-      if (a[i - 1] === b[j - 1]) {
-        dp[i][j] = dp[i - 1][j - 1] + 1;
+      if (a[i - 1]! === b[j - 1]!) {
+        dp[i]![j]! = dp[i - 1]![j - 1]! + 1;
       } else {
-        dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);
+        dp[i]![j]! = Math.max(dp[i - 1]![j]!, dp[i]![j - 1]!);
       }
     }
   }
@@ -31,15 +31,15 @@ function backtrackDiff(
   j: number,
   result: DiffLine[],
 ): void {
-  if (i > 0 && j > 0 && a[i - 1] === b[j - 1]) {
+  if (i > 0 && j > 0 && a[i - 1]! === b[j - 1]!) {
     backtrackDiff(a, b, dp, i - 1, j - 1, result);
-    result.push({ type: "ctx", text: a[i - 1], lineA: i, lineB: j });
-  } else if (j > 0 && (i === 0 || dp[i][j - 1] >= dp[i - 1][j])) {
+    result.push({ type: "ctx", text: a[i - 1]!, lineA: i, lineB: j });
+  } else if (j > 0 && (i === 0 || dp[i]![j - 1]! >= dp[i - 1]![j]!)) {
     backtrackDiff(a, b, dp, i, j - 1, result);
-    result.push({ type: "add", text: b[j - 1], lineB: j });
-  } else if (i > 0 && (j === 0 || dp[i][j - 1] < dp[i - 1][j])) {
+    result.push({ type: "add", text: b[j - 1]!, lineB: j });
+  } else if (i > 0 && (j === 0 || dp[i]![j - 1]! < dp[i - 1]![j]!)) {
     backtrackDiff(a, b, dp, i - 1, j, result);
-    result.push({ type: "del", text: a[i - 1], lineA: i });
+    result.push({ type: "del", text: a[i - 1]!, lineA: i });
   }
 }
 

@@ -1,3 +1,4 @@
+﻿import { TextAttributes } from "@opentui/core";
 import { useTheme } from "../providers/theme";
 import { useTodos } from "../lib/use-todos";
 
@@ -43,7 +44,7 @@ export function TodoPanel() {
       borderColor={colors.dimSeparator}
     >
       <box flexDirection="row" alignItems="center" justifyContent="space-between" width="100%" paddingX={1}>
-        <text attributes={{ bold: true }}>Tasks</text>
+        <text attributes={TextAttributes.BOLD}>Tasks</text>
         {todos.length > 0 ? (
           <text fg={colors.dimSeparator} onMouseDown={clearTodos}>
             [clear]
@@ -75,8 +76,7 @@ export function TodoPanel() {
                   fg={todo.status === "completed" || todo.status === "cancelled" ? colors.dimSeparator : undefined}
                   attributes={
                     todo.status === "completed" || todo.status === "cancelled"
-                      ? { dim: true }
-                      : {}
+                      ? TextAttributes.DIM : undefined
                   }
                   overflow="hidden"
                 >
@@ -89,13 +89,13 @@ export function TodoPanel() {
       )}
 
       <box paddingX={1} flexDirection="column" gap={0}>
-        <text fg={colors.dimSeparator} attributes={{ dim: true }}>
+        <text fg={colors.dimSeparator} attributes={TextAttributes.DIM}>
           {STATUS_ICONS.pending} pending
         </text>
-        <text fg={colors.primary} attributes={{ dim: true }}>
+        <text fg={colors.primary} attributes={TextAttributes.DIM}>
           {STATUS_ICONS.in_progress} in progress
         </text>
-        <text fg={colors.success} attributes={{ dim: true }}>
+        <text fg={colors.success} attributes={TextAttributes.DIM}>
           {STATUS_ICONS.completed} done
         </text>
       </box>

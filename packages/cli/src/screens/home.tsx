@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { TextAttributes } from "@opentui/core";
 import { useKeyboard } from "@opentui/react";
@@ -90,7 +90,7 @@ function InlineChat({
                 {notice}
               </text>
               {stopReason ? (
-                <text fg={colors.dimSeparator}>stop: {stopReason} · /trace shows the full run</text>
+                <text fg={colors.dimSeparator}>stop: {stopReason} Â· /trace shows the full run</text>
               ) : null}
             </box>
           ) : null}
@@ -211,11 +211,11 @@ export function Home() {
       >
         <box flexDirection="row" alignItems="center" justifyContent="space-between" width="100%">
           <text attributes={TextAttributes.BOLD}>racore</text>
-          <text color={colors.accent}>[new]</text>
+          <text fg={colors.accent}>[new]</text>
         </box>
 
         <box
-          onClick={() => {
+          onMouseDown={() => {
             setActiveSession(null);
             setInitialPrompt(null);
             submitHandlerRef.current = null;
@@ -226,7 +226,7 @@ export function Home() {
           paddingX={1}
           paddingY={1}
         >
-          <text color={focusArea === "sidebar" && sidebarIndex === 0 ? colors.selectionText : "white"}>New chat</text>
+          <text fg={focusArea === "sidebar" && sidebarIndex === 0 ? colors.selectionText : "white"}>New chat</text>
         </box>
 
         <text attributes={TextAttributes.DIM}>Sessions</text>
@@ -246,7 +246,7 @@ export function Home() {
               return (
               <box
                 key={session.id}
-                onClick={() => {
+                onMouseDown={() => {
                   setActiveSession(session);
                   setInitialPrompt(null);
                   setSidebarIndex(itemIndex);
@@ -257,7 +257,7 @@ export function Home() {
                 paddingY={1}
                 backgroundColor={isSelected ? colors.selection : isActive ? colors.dialogSurface : colors.surface}
               >
-                <text color={isSelected ? colors.selectionText : "white"}>{shortTitle(session.title)}</text>
+                <text fg={isSelected ? colors.selectionText : "white"}>{shortTitle(session.title)}</text>
               </box>
               );
             })}
@@ -265,9 +265,9 @@ export function Home() {
         </scrollbox>
 
         <box flexDirection="column" gap={1}>
-          <text color={colors.accent} onClick={() => navigate("/config")}>[/config]</text>
-          <text color={colors.accent} onClick={() => navigate("/agents")}>[/agents]</text>
-          <text color={colors.accent} onClick={() => navigate("/releases")}>[/releases]</text>
+          <text fg={colors.accent} onMouseDown={() => navigate("/config")}>[/config]</text>
+          <text fg={colors.accent} onMouseDown={() => navigate("/agents")}>[/agents]</text>
+          <text fg={colors.accent} onMouseDown={() => navigate("/releases")}>[/releases]</text>
         </box>
       </box>
 
@@ -293,14 +293,14 @@ export function Home() {
               <ascii-font font="tiny" text="R'a Core" />
               <text attributes={TextAttributes.DIM}>Your standalone coding agent</text>
               <box flexDirection="row" gap={1} marginTop={1}>
-                <text color={colors.modeBuild}>{mode === "BUILD" ? "Normal" : mode === "ULTRA" ? "Ultra" : "Plan"}</text>
-                <text attributes={TextAttributes.DIM}>›</text>
+                <text fg={colors.modeBuild}>{mode === "BUILD" ? "Normal" : mode === "ULTRA" ? "Ultra" : "Plan"}</text>
+                <text attributes={TextAttributes.DIM}>â€º</text>
                 {agentTarget ? (
                   <text>{agentTarget.replace(":", " / ")}</text>
                 ) : (
                   <>
                     <text>{provider}</text>
-                    <text attributes={TextAttributes.DIM}>›</text>
+                    <text attributes={TextAttributes.DIM}>â€º</text>
                     <text>{model}</text>
                   </>
                 )}
@@ -313,10 +313,10 @@ export function Home() {
           <InputBar onSubmit={handleSubmit} active={focusArea === "chat"} />
           <box flexDirection="row" justifyContent="space-between" width="100%" paddingX={1}>
             <box flexDirection="row" gap={2}>
-              <text color={colors.accent} onClick={() => navigate("/config")}>/config</text>
-              <text color={colors.accent} onClick={() => navigate("/agents")}>/agents</text>
-              <text color={colors.accent}>/sessions</text>
-              <text color={colors.accent} onClick={() => navigate("/releases")}>/releases</text>
+              <text fg={colors.accent} onMouseDown={() => navigate("/config")}>/config</text>
+              <text fg={colors.accent} onMouseDown={() => navigate("/agents")}>/agents</text>
+              <text fg={colors.accent}>/sessions</text>
+              <text fg={colors.accent} onMouseDown={() => navigate("/releases")}>/releases</text>
             </box>
             <box flexDirection="row" gap={1}>
               <text>{focusArea === "sidebar" ? "right" : "left"}</text>

@@ -153,7 +153,7 @@ racore agents status --scan        # force a fresh scan
 ```json
 {
   "protocol": "racore.cli-status/v1",
-  "racore": { "version": "2.5.0" },
+  "racore": { "version": "2.5.1" },
   "agents": [
     {
       "id": "cli:opencode",
@@ -484,6 +484,13 @@ python ../../scripts/render-frames.py
 npm run version:minor   # or patch / major
 npm publish --workspace @loai/racore-cli --access public
 ```
+
+### Dependency & security policy
+
+- `npm audit` reports **0 vulnerabilities** across the workspace; the lockfile is regenerated from a clean install.
+- Runtime dependencies stay on current releases (AI SDK 7, Zod 4, React Router 8, Next 16, OpenTUI 0.6).
+- Every change is gated by `tsc --noEmit` (0 errors), 97 unit tests, the CLI bundle, and the Next web build.
+- Re-run `npm audit` and `npm ci` after pulling to verify the tree.
 
 ## Benchmark
 

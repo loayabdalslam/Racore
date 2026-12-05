@@ -2,6 +2,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { ToolSet } from "ai";
+import { createMCPClient } from "@ai-sdk/mcp";
+import { StdioMCPTransport } from "@ai-sdk/mcp/mcp-stdio";
 
 export type McpServerConfig = {
   /** Stdio transport: executable to launch. */
@@ -68,12 +70,9 @@ async function connectServers(): Promise<McpState> {
     if (config.disabled) continue;
 
     try {
-      const { experimental_createMCPClient } = await import("ai");
-
       let transport;
       if (config.command) {
-        const { Experimental_StdioMCPTransport } = await import("ai/mcp-stdio");
-        transport = new Experimental_StdioMCPTransport({
+        transport = new StdioMCPTransport({
           command: config.command,
           args: config.args,
           env: config.env,
@@ -84,7 +83,7 @@ async function connectServers(): Promise<McpState> {
         throw new Error("Server config needs either a command or a url");
       }
 
-      const client = await experimental_createMCPClient({ transport });
+      const client = await createMCPClient({ transport });
       const serverTools = await client.tools();
 
       let toolCount = 0;

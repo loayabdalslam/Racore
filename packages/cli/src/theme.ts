@@ -11,14 +11,25 @@ export type ThemeColors = {
   dialogSurface: string;
   thinkingBorder: string;
   dimSeparator: string;
+  /** Link/action color (derived from info). */
+  accent: string;
+  /** Text color used on top of the selection background. */
+  selectionText: string;
+  /** Mode badge color for BUILD. */
+  modeBuild: string;
+  /** Focused control border color. */
+  focus: string;
 };
+
+/** Colors authored per theme; the aliases are derived once at load time. */
+export type BaseThemeColors = Omit<ThemeColors, "accent" | "selectionText" | "modeBuild" | "focus">;
 
 export type Theme = {
   name: string;
   colors: ThemeColors;
 };
 
-export const THEMES: Theme[] = [
+const BASE_THEMES: Array<{ name: string; colors: BaseThemeColors }> = [
   {
     name: "Nightfox",
     colors: {
@@ -564,5 +575,16 @@ export const THEMES: Theme[] = [
     },
   },
 ];
+
+export const THEMES: Theme[] = BASE_THEMES.map((theme) => ({
+  name: theme.name,
+  colors: {
+    ...theme.colors,
+    accent: theme.colors.info,
+    selectionText: theme.colors.background,
+    modeBuild: theme.colors.success,
+    focus: theme.colors.primary,
+  },
+}));
 
 export const DEFAULT_THEME = THEMES.find((t) => t.name === "Nightfox")!;

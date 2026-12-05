@@ -1,3 +1,4 @@
+﻿import { TextAttributes } from "@opentui/core";
 import { useState, useCallback, useEffect } from "react";
 import { useNavigate } from "react-router";
 import { CenteredPage } from "../components/centered-page";
@@ -42,7 +43,7 @@ export function UsageScreen() {
       ]}
     >
       <box flexDirection="column" gap={1}>
-        <text wrapMode="word" attributes={{ bold: true }}>Token Usage</text>
+        <text wrapMode="word" attributes={TextAttributes.BOLD}>Token Usage</text>
         <box flexDirection="column" gap={0} paddingX={1}>
           <text wrapMode="word">Total Tokens:   {formatNumber(stats.totalTokens)}</text>
           <text wrapMode="word">Input Tokens:   {formatNumber(stats.inputTokens)}</text>
@@ -51,14 +52,14 @@ export function UsageScreen() {
       </box>
 
       <box flexDirection="column" gap={1}>
-        <text wrapMode="word" attributes={{ bold: true }}>Cost</text>
+        <text wrapMode="word" attributes={TextAttributes.BOLD}>Cost</text>
         <box flexDirection="column" gap={0} paddingX={1}>
           <text wrapMode="word">Total Cost: {formatCost(stats.totalCost)}</text>
         </box>
       </box>
 
       <box flexDirection="column" gap={1}>
-        <text wrapMode="word" attributes={{ bold: true }}>Activity</text>
+        <text wrapMode="word" attributes={TextAttributes.BOLD}>Activity</text>
         <box flexDirection="column" gap={0} paddingX={1}>
           <text wrapMode="word">Sessions:     {formatNumber(stats.sessionCount)}</text>
           <text wrapMode="word">Tool Calls:   {formatNumber(stats.totalToolCalls)}</text>

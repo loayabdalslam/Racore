@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-**R'a Core CLI** (`@loai/racore-cli`) is a terminal-based AI coding assistant built as a React application rendered in the terminal via OpenTUI. The repo is an npm workspace monorepo with three packages: `packages/cli` (main app), `packages/mcp-core`, and `packages/team-engine`. All active development is in `packages/cli`.
+**R'a Core CLI** (`@loai/racore-cli`) is a terminal-based AI coding assistant built as a React application rendered in the terminal via OpenTUI. The repo is an npm workspace monorepo with two packages: `packages/cli` (main app) and `packages/web` (marketing site). All active development is in `packages/cli`.
 
-Tech stack: Bun runtime, React 19, TypeScript ES modules, `@opentui/react` for TUI rendering, `ai` SDK + `@ai-sdk/openai` / `@openrouter/ai-sdk-provider` for model calls, React Router v7 for screen navigation.
+Tech stack: Bun runtime, React 19, TypeScript ES modules, `@opentui/react` (0.6) for TUI rendering, `ai` SDK 7 + `@ai-sdk/openai` 4 / `@openrouter/ai-sdk-provider` 3 for model calls, Zod 4, React Router 8 for screen navigation.
 
 Runtime data is stored in `~/.racore/` (auth, config, preferences, sessions).
 

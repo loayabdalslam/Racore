@@ -26,6 +26,9 @@ const OUT_DIR = join(import.meta.dir, "../../../docs/screenshots");
 const WIDTH = 118;
 const HEIGHT = 33;
 
+// Screenshots must not depend on the machine's saved theme preference.
+process.env["RACORE_THEME"] = "Nightfox";
+
 function Providers({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider>
@@ -61,7 +64,7 @@ async function settle(setup: Setup) {
 async function capture(
   name: string,
   element: ReactNode,
-  prepare?: (setup: Setup) => Promise<void>,
+  options: { height?: number; prepare?: (setup: Setup) => Promise<void> } = {},
 ) {
   const router = createMemoryRouter([{ path: "/", element: <Providers>{element}</Providers> }], {
     initialEntries: ["/"],
@@ -69,11 +72,11 @@ async function capture(
 
   const setup = await testRender(<RouterProvider router={router} />, {
     width: WIDTH,
-    height: HEIGHT,
+    height: options.height ?? HEIGHT,
   });
 
   await settle(setup);
-  await prepare?.(setup);
+  await options.prepare?.(setup);
   await settle(setup);
 
   const frame = setup.captureSpans();
@@ -97,13 +100,15 @@ async function capture(
 }
 
 await capture("onboarding-theme", <OnboardingScreen />);
-await capture("onboarding-agents", <OnboardingScreen />, async (setup) => {
-  setup.mockInput.pressArrow("right");
-  await Bun.sleep(80);
-  await setup.renderOnce();
+await capture("onboarding-agents", <OnboardingScreen />, {
+  prepare: async (setup) => {
+    setup.mockInput.pressArrow("right");
+    await Bun.sleep(80);
+    await setup.renderOnce();
+  },
 });
 await capture("home", <Home />);
-await capture("agents", <AgentsScreen />);
+await capture("agents", <AgentsScreen />, { height: 36 });
 await capture("config", <ConfigScreen />);
 
 process.exit(0);

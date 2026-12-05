@@ -1,6 +1,6 @@
 {
   "name": "@loai/racore-cli",
-  "version": "2.5.0",
+  "version": "2.5.1",
   "description": "R'a Core standalone terminal AI coding assistant",
   "module": "src/index.tsx",
   "type": "module",
@@ -35,9 +35,8 @@
   "scripts": {
     "dev": "node ../../scripts/run-bun.mjs run --watch src/index.tsx",
     "prebuild": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\"",
-    "build": "node ../../scripts/run-bun.mjs build src/index.tsx src/headless.ts src/agents-cli.ts --outdir dist --target bun",
+    "build": "node ../../scripts/run-bun.mjs build src/index.tsx src/headless.ts src/agents-cli.ts --outdir dist --target bun --external @opentui/core-darwin-x64 --external @opentui/core-darwin-arm64 --external @opentui/core-linux-x64 --external @opentui/core-linux-arm64 --external @opentui/core-linux-x64-musl --external @opentui/core-linux-arm64-musl --external @opentui/core-win32-x64 --external @opentui/core-win32-arm64",
     "test": "node ../../scripts/run-bun.mjs test ./src/lib",
-    "evals": "node evals/run-evals.mjs",
     "bump:patch": "node scripts/bump-version.mjs patch",
     "bump:minor": "node scripts/bump-version.mjs minor",
     "bump:major": "node scripts/bump-version.mjs major",
@@ -45,24 +44,26 @@
   },
   "devDependencies": {
     "@types/bun": "latest",
-    "@types/react": "^19.2.14"
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0"
   },
   "peerDependencies": {
-    "typescript": "^5"
+    "typescript": "^5.9.3"
   },
   "dependencies": {
-    "@ai-sdk/openai": "^3.0.65",
-    "@openrouter/ai-sdk-provider": "^2.9.0",
-    "@opentui/core": "^0.1.97",
-    "@opentui/react": "^0.1.97",
-    "ai": "^6.0.191",
-    "date-fns": "^4.1.0",
-    "dotenv": "^17.4.2",
-    "open": "^11.0.0",
-    "opentui-spinner": "^0.0.6",
-    "pretty-ms": "^9.3.0",
-    "react": "^19.2.4",
-    "react-router": "^7.14.0",
-    "zod": "^3.25.76"
+    "@ai-sdk/mcp": "^2.0.110",
+    "@ai-sdk/openai": "^4.0.130",
+    "@openrouter/ai-sdk-provider": "^3.1.0",
+    "@opentui/core": "^0.6.8",
+    "@opentui/react": "^0.6.8",
+    "ai": "^7.1.1",
+    "date-fns": "^4.4.0",
+    "dotenv": "^18.0.10",
+    "open": "^11.0.4",
+    "pretty-ms": "^10.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.3",
+    "zod": "^4.6.7"
   }
 }

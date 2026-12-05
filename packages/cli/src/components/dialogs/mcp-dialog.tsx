@@ -1,3 +1,4 @@
+﻿import { TextAttributes } from "@opentui/core";
 import { useState, useEffect } from "react";
 import { getMcpStatuses, loadMcpServers, type McpServerStatus } from "../../lib/mcp";
 import { useTheme } from "../../providers/theme";
@@ -30,7 +31,7 @@ export function McpDialogContent() {
 
   return (
     <box flexDirection="column" gap={1} padding={1}>
-      <text attributes={{ bold: true }}>MCP Servers ({serverNames.length})</text>
+      <text attributes={TextAttributes.BOLD}>MCP Servers ({serverNames.length})</text>
       {loading ? (
         <text fg={colors.dimSeparator}>Connecting...</text>
       ) : (
@@ -42,7 +43,7 @@ export function McpDialogContent() {
           return (
             <box key={name} flexDirection="column" gap={0}>
               <box flexDirection="row" gap={1}>
-                <text attributes={{ bold: true }}>{name}</text>
+                <text attributes={TextAttributes.BOLD}>{name}</text>
                 {isDisabled ? (
                   <text fg={colors.dimSeparator}>[disabled]</text>
                 ) : status?.ok ? (

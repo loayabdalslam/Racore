@@ -1,4 +1,4 @@
-import { TextAttributes } from "@opentui/core";
+﻿import { TextAttributes } from "@opentui/core";
 import { useKeyboard, useTerminalDimensions } from "@opentui/react";
 import { useEffect, useState } from "react";import { useNavigate } from "react-router";
 import { AppShell } from "../components/app-shell";
@@ -256,7 +256,7 @@ export function OnboardingScreen() {
           <text
             key={item.id}
             fg={index === stepIndex ? "black" : colors.info}
-            backgroundColor={index === stepIndex ? colors.selection : undefined}
+            bg={index === stepIndex ? colors.selection : undefined}
             attributes={index === stepIndex ? TextAttributes.BOLD : undefined}
           >
             [{index + 1}. {item.label}]

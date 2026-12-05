@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { TextAttributes } from "@opentui/core";
 import { useTheme } from "../providers/theme";
 import { subscribe, type FileActivity } from "../lib/file-activity-store";
 import { RTLText } from "./rtl-text";
 
-const SPINNER_FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+const SPINNER_FRAMES = ["â ‹", "â ™", "â ¹", "â ¸", "â ¼", "â ´", "â ¦", "â §", "â ‡", "â "];
 
 export function FileActivityPanel() {
   const { colors } = useTheme();
@@ -70,13 +70,13 @@ export function FileActivityPanel() {
                 >
                   {act.status === "in_progress"
                     ? SPINNER_FRAMES[frame % SPINNER_FRAMES.length]
-                    : act.status === "completed" ? "✓" : act.status === "error" ? "✗" : "·"}
+                    : act.status === "completed" ? "âœ“" : act.status === "error" ? "âœ—" : "Â·"}
                 </RTLText>
                 <RTLText attributes={TextAttributes.DIM} fg={colors.primary}>
-                  {act.action === "write" ? "+" : act.action === "edit" ? "~" : act.action === "patch" ? "Δ" : "−"}
+                  {act.action === "write" ? "+" : act.action === "edit" ? "~" : act.action === "patch" ? "Î”" : "âˆ’"}
                 </RTLText>
-                <RTLText attributes={TextAttributes.DIM} wrap="ellipsis" overflow="hidden">
-                  {act.filePath.length > 24 ? "…" + act.filePath.slice(-21) : act.filePath}
+                <RTLText attributes={TextAttributes.DIM} wrapMode="none" overflow="hidden">
+                  {act.filePath.length > 24 ? "â€¦" + act.filePath.slice(-21) : act.filePath}
                 </RTLText>
               </box>
 
@@ -95,7 +95,7 @@ export function FileActivityPanel() {
                       key={i}
                       fg={line.type === "add" ? colors.success : line.type === "del" ? colors.error : colors.dimSeparator}
                       attributes={TextAttributes.DIM}
-                      wrap="ellipsis"
+                      wrapMode="none"
                       overflow="hidden"
                     >
                       {line.type === "add" ? "+" : line.type === "del" ? "-" : " "} {line.text.slice(0, 25)}
@@ -103,7 +103,7 @@ export function FileActivityPanel() {
                   ))}
                   {act.diff.length > 10 ? (
                     <RTLText attributes={TextAttributes.DIM} fg={colors.dimSeparator}>
-                      … {act.diff.length - 10} more lines
+                      â€¦ {act.diff.length - 10} more lines
                     </RTLText>
                   ) : null}
                 </box>

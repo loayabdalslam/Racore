@@ -245,7 +245,7 @@ export function toOpenRouterToolModels(
       supportedParameters: item.supported_parameters,
       supportsReasoning: hasReasoningSupport(item.supported_parameters),
       supportsStreaming: hasStreamingSupport(item.id, item.supported_parameters),
-      supportsTools: item.supported_parameters.includes("tools"),
+      supportsTools: item.supported_parameters?.includes("tools") ?? false,
     } satisfies ProviderModel));
 }
 

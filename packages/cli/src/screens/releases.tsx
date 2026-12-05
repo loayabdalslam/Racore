@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router";
+﻿import { useNavigate } from "react-router";
 import { TextAttributes } from "@opentui/core";
 import { CenteredPage } from "../components/centered-page";
 import { APP_NAME, CLI_DESCRIPTION, CLI_VERSION } from "../lib/app-info";
@@ -60,13 +60,13 @@ export function ReleasesScreen() {
                 {release.version}
               </text>
               {isCurrent ? (
-                <text fg={colors.accent} attributes={TextAttributes.BOLD}>← current</text>
+                <text fg={colors.accent} attributes={TextAttributes.BOLD}>â† current</text>
               ) : null}
             </box>
             <text fg={isCurrent ? colors.accent : "white"}>{release.title}</text>
-            <text wrapMode="word" attributes={{ dim: true }}>{release.description}</text>
+            <text wrapMode="word" attributes={TextAttributes.DIM}>{release.description}</text>
             {release.changes.map((change) => (
-              <text key={change} wrapMode="word" attributes={{ dim: true }}>- {change}</text>
+              <text key={change} wrapMode="word" attributes={TextAttributes.DIM}>- {change}</text>
             ))}
           </box>
         );

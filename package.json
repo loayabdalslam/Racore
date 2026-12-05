@@ -2,7 +2,10 @@
   "name": "racore-workspace",
   "version": "1.0.1",
   "private": true,
-  "workspaces": ["packages/cli", "packages/mcp-core", "packages/team-engine", "packages/web"],
+  "workspaces": [
+    "packages/cli",
+    "packages/web"
+  ],
   "scripts": {
     "dev:cli": "node scripts/run-bun.mjs run --watch packages/cli/src/index.tsx",
     "build": "npm run build:cli",
@@ -15,6 +18,6 @@
     "version:major": "npm version major --workspace @loai/racore-cli --no-git-tag-version"
   },
   "dependencies": {
-    "dotenv": "^17.4.2"
+    "dotenv": "^18.0.10"
   }
 }

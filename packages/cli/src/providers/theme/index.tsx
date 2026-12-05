@@ -14,6 +14,12 @@ export const FONT_SIZES = ["Small", "Medium", "Large"] as const;
 export type FontSize = (typeof FONT_SIZES)[number];
 
 function getInitialTheme(): Theme {
+  const forcedTheme = process.env["RACORE_THEME"];
+  if (forcedTheme) {
+    const match = THEMES.find((theme) => theme.name.toLowerCase() === forcedTheme.toLowerCase());
+    if (match) return match;
+  }
+
   try {
     const preferences = JSON.parse(
       readFileSync(THEME_PREFERENCES_PATH, "utf8"),
